@@ -171,9 +171,10 @@ mean over the supported questions.
 ## Results
 
 `results/gpt-5.6-luna/` holds the systems' answers, scores and seconds on gpt-5.6-luna, replayed three times
-from the published cache on one machine (a MacBook Air M5, 2026-11-29; the protocol is in that folder's README).
+from the published cache on one machine (a MacBook Air M5, 2026-11-29, SWAN-AISQL on 2026-12-03/04; the protocol is
+in that folder's README).
 Means over the 120 questions (± standard deviation over the three replays): quality 0.777 for SWAN-AISQL at
-18,545 ± 17 LLM calls and 1,668 ± 6 s, 0.761 for BlendSQL at 59,620 ± 0 calls and 4,950 ± 3 s, 0.752 for LOTUS
+18,549 ± 13 LLM calls and 1,658 ± 2 s, 0.761 for BlendSQL at 59,620 ± 0 calls and 4,950 ± 3 s, 0.752 for LOTUS
 at 69,204 ± 0 calls and 3,998 ± 2 s, 0.698 ± 0.001 for PLOP at 25,635 ± 3 calls and 10,179 ± 2 s, 0.778 for
 Palimpzest (Abacus optimizer) at 70,925 ± 0 calls and 5,181 ± 9 s, and 0.757 for Sema at 57,005 ± 0 calls and
 3,246 ± 13 s. The model's verdicts bound the quality column (that folder's README gives the earlier

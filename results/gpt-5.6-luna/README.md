@@ -1,7 +1,8 @@
 # SWAN 2.0 on gpt-5.6-luna
 
 The table below is the mean (± standard deviation) of three replays of the published LLM cache (fetched by
-SWAN-AISQL's `serve/fetch_cache.sh`) on one machine, a MacBook Air M5, on 2026-11-29: each system ran the 120
+SWAN-AISQL's `serve/fetch_cache.sh`) on one machine, a MacBook Air M5, on 2026-11-29 (SWAN-AISQL on 2026-12-03/04):
+each system ran the 120
 questions three times, 20 requests in flight, through the cache proxy, which returned every recorded answer after
 its recorded response time. No provider was reachable, so no figure here contains a fresh answer, and no replay
 had a request the store could not answer. Quality, calls and cost therefore come from one store and reproduce
@@ -22,9 +23,9 @@ and seconds, and `scores.json` the totals per database.
 | formula_1 | 1.000 | 0.984 | 0.970 | 0.902 | 0.988 | 0.991 |
 | european_football_2 | 0.801 | 0.845 | 0.851 | 0.699 ± 0.003 | 0.817 | 0.879 |
 | **quality (mean)** | **0.752** | **0.761** | **0.778** | **0.698 ± 0.001** | **0.757** | **0.777** |
-| LLM calls | 69,204 ± 0 | 59,620 ± 0 | 70,925 ± 0 | 25,635 ± 3 | 57,005 ± 0 | 18,545 ± 17 |
-| cost | $4.04 | $4.95 | $9.81 | $1.11 | $3.05 | $2.00 |
-| latency, all 120 questions | 3,998 ± 2 s | 4,950 ± 3 s | 5,181 ± 9 s | 10,179 ± 2 s | 3,246 ± 13 s | 1,668 ± 6 s |
+| LLM calls | 69,204 ± 0 | 59,620 ± 0 | 70,925 ± 0 | 25,635 ± 3 | 57,005 ± 0 | 18,549 ± 13 |
+| cost | $4.04 | $4.95 | $9.81 | $1.11 | $3.05 | $1.99 |
+| latency, all 120 questions | 3,998 ± 2 s | 4,950 ± 3 s | 5,181 ± 9 s | 10,179 ± 2 s | 3,246 ± 13 s | 1,658 ± 2 s |
 
 Notes.
 

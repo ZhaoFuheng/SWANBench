@@ -1,5 +1,5 @@
 {
- "about": "Three offline replays of SWAN 2.0 (2026-11-29, MacBook Air M5) from the published cache (Zenodo 10.5281/zenodo.23112764, version 6). Per system: overall quality, calls (model requests), cost (USD), latency (s, summed over the 120 questions) as mean, sample standard deviation and the three values in pass order, and each database's quality per pass. The answer files in this folder are pass 1.",
+ "about": "Three offline replays of SWAN 2.0 (2026-11-29, MacBook Air M5) from the published cache (Zenodo 10.5281/zenodo.23112764, version 6). Per system: overall quality, calls (model requests), cost (USD), latency (s, summed over the 120 questions) as mean, sample standard deviation and the three values in pass order, and each database's quality per pass. The answer files in this folder are pass 1. SWAN-AISQL's entries are three replays of 2026-12-03/04 with the engine that serves a pushed LIMIT by row (same machine, same store, same protocol).",
  "lotus": {
   "passes": 3,
   "quality": {
@@ -342,30 +342,30 @@
    ]
   },
   "calls": {
-   "mean": 18545,
-   "sd": 16.522711641858304,
+   "mean": 18548.666666666668,
+   "sd": 13.316656236958785,
    "values": [
-    18537,
-    18564,
-    18534
+    18534,
+    18560,
+    18552
    ]
   },
   "cost": {
-   "mean": 1.9960286666666667,
-   "sd": 0.003440479811499095,
+   "mean": 1.9943980000000001,
+   "sd": 0.0028979487573109405,
    "values": [
-    1.993198,
-    1.999858,
-    1.99503
+    1.991071,
+    1.995751,
+    1.996372
    ]
   },
   "latency": {
-   "mean": 1668.0633333333333,
-   "sd": 5.873162123876164,
+   "mean": 1657.83,
+   "sd": 2.440962924749233,
    "values": [
-    1667.4,
-    1674.24,
-    1662.55
+    1660.45,
+    1655.62,
+    1657.42
    ]
   },
   "failed": [
@@ -373,6 +373,7 @@
    0,
    0
   ],
+  "replayed": "2026-12-03/04",
   "per_database_quality": {
    "california_schools": [
     0.7119,
