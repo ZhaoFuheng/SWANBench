@@ -1,0 +1,399 @@
+{
+ "about": "Three offline replays of SWAN 2.0 (2026-11-29, MacBook Air M5) from the published cache (Zenodo 10.5281/zenodo.23112764, version 6). Per system: overall quality, calls (model requests), cost (USD), latency (s, summed over the 120 questions) as mean, sample standard deviation and the three values in pass order, and each database's quality per pass. The answer files in this folder are pass 1.",
+ "lotus": {
+  "passes": 3,
+  "quality": {
+   "mean": 0.752,
+   "sd": 0.0,
+   "values": [
+    0.752,
+    0.752,
+    0.752
+   ]
+  },
+  "calls": {
+   "mean": 69204,
+   "sd": 0.0,
+   "values": [
+    69204,
+    69204,
+    69204
+   ]
+  },
+  "cost": {
+   "mean": 4.035394,
+   "sd": 0.0,
+   "values": [
+    4.035394,
+    4.035394,
+    4.035394
+   ]
+  },
+  "latency": {
+   "mean": 3997.6566666666668,
+   "sd": 2.4235786212403068,
+   "values": [
+    3996.81,
+    3995.77,
+    4000.39
+   ]
+  },
+  "failed": [
+   0,
+   0,
+   0
+  ],
+  "per_database_quality": {
+   "california_schools": [
+    0.7331,
+    0.7331,
+    0.7331
+   ],
+   "superhero": [
+    0.4738,
+    0.4738,
+    0.4738
+   ],
+   "formula_1": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "european_football_2": [
+    0.801,
+    0.801,
+    0.801
+   ]
+  }
+ },
+ "blendsql": {
+  "passes": 3,
+  "quality": {
+   "mean": 0.7613,
+   "sd": 0.0,
+   "values": [
+    0.7613,
+    0.7613,
+    0.7613
+   ]
+  },
+  "calls": {
+   "mean": 59620,
+   "sd": 0.0,
+   "values": [
+    59620,
+    59620,
+    59620
+   ]
+  },
+  "cost": {
+   "mean": 4.948635,
+   "sd": 0.0,
+   "values": [
+    4.948635,
+    4.948635,
+    4.948635
+   ]
+  },
+  "latency": {
+   "mean": 4950.02,
+   "sd": 3.182891766931294,
+   "values": [
+    4946.64,
+    4952.96,
+    4950.46
+   ]
+  },
+  "failed": [
+   0,
+   0,
+   0
+  ],
+  "per_database_quality": {
+   "california_schools": [
+    0.7175,
+    0.7175,
+    0.7175
+   ],
+   "superhero": [
+    0.498,
+    0.498,
+    0.498
+   ],
+   "formula_1": [
+    0.9844,
+    0.9844,
+    0.9844
+   ],
+   "european_football_2": [
+    0.8453,
+    0.8453,
+    0.8453
+   ]
+  }
+ },
+ "palimpzest": {
+  "passes": 3,
+  "quality": {
+   "mean": 0.7783,
+   "sd": 0.0,
+   "values": [
+    0.7783,
+    0.7783,
+    0.7783
+   ]
+  },
+  "calls": {
+   "mean": 70925,
+   "sd": 0.0,
+   "values": [
+    70925,
+    70925,
+    70925
+   ]
+  },
+  "cost": {
+   "mean": 9.813327,
+   "sd": 0.0,
+   "values": [
+    9.813327,
+    9.813327,
+    9.813327
+   ]
+  },
+  "latency": {
+   "mean": 5181.076666666667,
+   "sd": 8.720185395582428,
+   "values": [
+    5186.54,
+    5171.02,
+    5185.67
+   ]
+  },
+  "failed": [
+   0,
+   0,
+   0
+  ],
+  "per_database_quality": {
+   "california_schools": [
+    0.7564,
+    0.7564,
+    0.7564
+   ],
+   "superhero": [
+    0.5361,
+    0.5361,
+    0.5361
+   ],
+   "formula_1": [
+    0.9699,
+    0.9699,
+    0.9699
+   ],
+   "european_football_2": [
+    0.8508,
+    0.8508,
+    0.8508
+   ]
+  }
+ },
+ "plop": {
+  "passes": 3,
+  "quality": {
+   "mean": 0.6984666666666667,
+   "sd": 0.0008504900548115555,
+   "values": [
+    0.6976,
+    0.6993,
+    0.6985
+   ]
+  },
+  "calls": {
+   "mean": 25635.333333333332,
+   "sd": 3.2145502536643185,
+   "values": [
+    25639,
+    25634,
+    25633
+   ]
+  },
+  "cost": {
+   "mean": 1.106347,
+   "sd": 5.026927491019964e-05,
+   "values": [
+    1.106374,
+    1.106289,
+    1.106378
+   ]
+  },
+  "latency": {
+   "mean": 10179.12,
+   "sd": 2.357519883267163,
+   "values": [
+    10181.07,
+    10176.5,
+    10179.79
+   ]
+  },
+  "failed": [
+   1,
+   1,
+   1
+  ],
+  "per_database_quality": {
+   "california_schools": [
+    0.6852,
+    0.6852,
+    0.6852
+   ],
+   "superhero": [
+    0.5079,
+    0.5079,
+    0.5079
+   ],
+   "formula_1": [
+    0.9017,
+    0.9017,
+    0.9017
+   ],
+   "european_football_2": [
+    0.6957,
+    0.7024,
+    0.6991
+   ]
+  }
+ },
+ "sema": {
+  "passes": 3,
+  "quality": {
+   "mean": 0.7568,
+   "sd": 0.0,
+   "values": [
+    0.7568,
+    0.7568,
+    0.7568
+   ]
+  },
+  "calls": {
+   "mean": 57005,
+   "sd": 0.0,
+   "values": [
+    57005,
+    57005,
+    57005
+   ]
+  },
+  "cost": {
+   "mean": 3.051527,
+   "sd": 0.0,
+   "values": [
+    3.051527,
+    3.051527,
+    3.051527
+   ]
+  },
+  "latency": {
+   "mean": 3245.94,
+   "sd": 12.559988057319032,
+   "values": [
+    3231.55,
+    3254.7,
+    3251.57
+   ]
+  },
+  "failed": [
+   0,
+   0,
+   0
+  ],
+  "per_database_quality": {
+   "california_schools": [
+    0.6926,
+    0.6926,
+    0.6926
+   ],
+   "superhero": [
+    0.5304,
+    0.5304,
+    0.5304
+   ],
+   "formula_1": [
+    0.9877,
+    0.9877,
+    0.9877
+   ],
+   "european_football_2": [
+    0.8166,
+    0.8166,
+    0.8166
+   ]
+  }
+ },
+ "aisql": {
+  "passes": 3,
+  "quality": {
+   "mean": 0.7772,
+   "sd": 0.0,
+   "values": [
+    0.7772,
+    0.7772,
+    0.7772
+   ]
+  },
+  "calls": {
+   "mean": 18545,
+   "sd": 16.522711641858304,
+   "values": [
+    18537,
+    18564,
+    18534
+   ]
+  },
+  "cost": {
+   "mean": 1.9960286666666667,
+   "sd": 0.003440479811499095,
+   "values": [
+    1.993198,
+    1.999858,
+    1.99503
+   ]
+  },
+  "latency": {
+   "mean": 1668.0633333333333,
+   "sd": 5.873162123876164,
+   "values": [
+    1667.4,
+    1674.24,
+    1662.55
+   ]
+  },
+  "failed": [
+   0,
+   0,
+   0
+  ],
+  "per_database_quality": {
+   "california_schools": [
+    0.7119,
+    0.7119,
+    0.7119
+   ],
+   "superhero": [
+    0.5269,
+    0.5269,
+    0.5269
+   ],
+   "formula_1": [
+    0.9911,
+    0.9911,
+    0.9911
+   ],
+   "european_football_2": [
+    0.879,
+    0.879,
+    0.879
+   ]
+  }
+ }
+}

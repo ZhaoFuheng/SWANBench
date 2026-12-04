@@ -19,14 +19,15 @@
       "quality": 0.7119,
       "unsupported": 0,
       "quality_supported": 0.7119,
-      "requests": 5660,
+      "requests": 5661,
       "fresh_calls": 0,
       "errors": 0,
-      "prompt_tokens": 673426,
-      "completion_tokens": 337573,
-      "reasoning_tokens": 140863,
-      "cost_usd": 0.539774,
-      "seconds": 464.86
+      "unanswered": 0,
+      "prompt_tokens": 673551,
+      "completion_tokens": 337518,
+      "reasoning_tokens": 140818,
+      "cost_usd": 0.539732,
+      "seconds": 465.63
     },
     "superhero": {
       "correct": 7,
@@ -36,14 +37,15 @@
       "quality": 0.5269,
       "unsupported": 0,
       "quality_supported": 0.5269,
-      "requests": 6228,
+      "requests": 6218,
       "fresh_calls": 0,
       "errors": 0,
-      "prompt_tokens": 620577,
-      "completion_tokens": 470855,
-      "reasoning_tokens": 253918,
-      "cost_usd": 0.689142,
-      "seconds": 579.26
+      "unanswered": 0,
+      "prompt_tokens": 619544,
+      "completion_tokens": 469549,
+      "reasoning_tokens": 253012,
+      "cost_usd": 0.687367,
+      "seconds": 576.12
     },
     "formula_1": {
       "correct": 28,
@@ -53,14 +55,15 @@
       "quality": 0.9911,
       "unsupported": 0,
       "quality_supported": 0.9911,
-      "requests": 1833,
+      "requests": 1854,
       "fresh_calls": 0,
       "errors": 0,
-      "prompt_tokens": 182827,
-      "completion_tokens": 105802,
-      "reasoning_tokens": 39846,
-      "cost_usd": 0.163528,
-      "seconds": 172.54
+      "unanswered": 0,
+      "prompt_tokens": 184991,
+      "completion_tokens": 107063,
+      "reasoning_tokens": 40250,
+      "cost_usd": 0.165474,
+      "seconds": 173.63
     },
     "european_football_2": {
       "correct": 15,
@@ -70,14 +73,15 @@
       "quality": 0.879,
       "unsupported": 0,
       "quality_supported": 0.879,
-      "requests": 4827,
+      "requests": 4804,
       "fresh_calls": 0,
       "errors": 0,
-      "prompt_tokens": 540694,
-      "completion_tokens": 417149,
-      "reasoning_tokens": 241082,
-      "cost_usd": 0.60872,
-      "seconds": 456.39
+      "unanswered": 0,
+      "prompt_tokens": 537958,
+      "completion_tokens": 410860,
+      "reasoning_tokens": 235566,
+      "cost_usd": 0.600625,
+      "seconds": 452.02
     }
   },
   "overall": {
@@ -88,13 +92,14 @@
     "quality": 0.7772,
     "unsupported": 0,
     "quality_supported": 0.7772,
-    "requests": 18548,
+    "requests": 18537,
     "fresh_calls": 0,
     "errors": 0,
-    "prompt_tokens": 2017524,
-    "completion_tokens": 1331379,
-    "reasoning_tokens": 675709,
-    "cost_usd": 2.001164,
-    "seconds": 1673.05
+    "unanswered": 0,
+    "prompt_tokens": 2016044,
+    "completion_tokens": 1324990,
+    "reasoning_tokens": 669646,
+    "cost_usd": 1.993198,
+    "seconds": 1667.4
   }
 }

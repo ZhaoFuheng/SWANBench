@@ -170,15 +170,14 @@ mean over the supported questions.
 
 ## Results
 
-`results/gpt-5.6-luna/` holds the seven systems' answers, scores and seconds on gpt-5.6-luna, replayed from
-the published cache on one machine (a MacBook Air M5, November 2026; the protocol is in that folder's README):
-mean quality 0.777 for SWAN-AISQL at 18,548 LLM calls and 1,673 s over the
-120 questions, 0.761 for BlendSQL at 59,620 calls and 4,958 s, 0.752 for LOTUS at 69,204 calls and
-4,026 s, 0.698 for PLOP at 25,639 calls and 10,208 s, 0.778 for Palimpzest (Abacus optimizer) at 70,925
-calls and 5,202 s, 0.757 for Sema at 57,005 calls and 3,256 s, and 0.403 for ThalamusDB (0.700 on the 69
-questions its filter-only dialect expresses) at 160,525 calls and 24,729 s. The model's verdicts bound the
-quality column (that folder's README gives the earlier recordings); calls, cost and latency are the
-separation.
+`results/gpt-5.6-luna/` holds the systems' answers, scores and seconds on gpt-5.6-luna, replayed three times
+from the published cache on one machine (a MacBook Air M5, 2026-11-29; the protocol is in that folder's README).
+Means over the 120 questions (± standard deviation over the three replays): quality 0.777 for SWAN-AISQL at
+18,545 ± 17 LLM calls and 1,668 ± 6 s, 0.761 for BlendSQL at 59,620 ± 0 calls and 4,950 ± 3 s, 0.752 for LOTUS
+at 69,204 ± 0 calls and 3,998 ± 2 s, 0.698 ± 0.001 for PLOP at 25,635 ± 3 calls and 10,179 ± 2 s, 0.778 for
+Palimpzest (Abacus optimizer) at 70,925 ± 0 calls and 5,181 ± 9 s, and 0.757 for Sema at 57,005 ± 0 calls and
+3,246 ± 13 s. The model's verdicts bound the quality column (that folder's README gives the earlier
+recordings); calls, cost and latency are the separation.
 SWAN 1.x results are in `swan1/results/`.
 
 ## Data
@@ -212,7 +211,7 @@ src/swan_bench/          the benchmark: database build, AISQL language, translat
 src/swan_bench/systems/  one adapter per system (SWAN-AISQL, BlendSQL, LOTUS, PLOP, ThalamusDB, Palimpzest, Sema)
 queries/                 the AISQL and oracle queries
 swan1/                   SWAN 1.x: its questions, per-system queries, results and the 2024 migration scripts
-results/gpt-5.6-luna/    SWAN 2.0 answers and scores for the seven systems
+results/gpt-5.6-luna/    SWAN 2.0 answers and scores per system
 results/blendsql_2024/   the 2024 BlendSQL logs (5-shot logs in Git LFS)
 docs/                    SWAN2_DESIGN.md, SWAN2_AUTHORING.md
 ```
