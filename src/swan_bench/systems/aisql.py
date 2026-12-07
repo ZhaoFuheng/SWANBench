@@ -150,7 +150,7 @@ class AISQLSystem:
             # DESCRIBE only binds the query (no AI call); it gives the column types for _NUMERIC_AS_TEXT
             script = (f"{self._preamble()}\n.mode json\n.once {desc}\nDESCRIBE {sql};\n.once {out}\n{sql};\n"
                       f".once {usage}\n"
-                      "SELECT (sum(llm_calls) - sum(embed_calls))::BIGINT AS llm_calls, "
+                      "SELECT sum(llm_calls)::BIGINT AS llm_calls, "
                       "sum(cache_hits)::BIGINT AS cache_hits, sum(failed_calls)::BIGINT AS failed_calls, "
                       "sum(total_tokens)::BIGINT AS total_tokens, sum(cost_usd) AS cost_usd FROM ai_usage();\n")
             # DuckDB 2.0's shell turns on an "agent mode" (output truncated to 1,000 rows / 10,000 bytes) when the

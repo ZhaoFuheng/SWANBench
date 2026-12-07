@@ -20,11 +20,12 @@
       "requests": 18151,
       "fresh_calls": 0,
       "errors": 0,
+      "unanswered": 0,
       "prompt_tokens": 8050213,
       "completion_tokens": 822008,
       "reasoning_tokens": 600987,
       "cost_usd": 2.596451,
-      "seconds": 1300.58
+      "seconds": 1295.59
     },
     "superhero": {
       "correct": 9,
@@ -37,11 +38,12 @@
       "requests": 25020,
       "fresh_calls": 0,
       "errors": 0,
+      "unanswered": 0,
       "prompt_tokens": 9680385,
       "completion_tokens": 1398178,
       "reasoning_tokens": 1108316,
       "cost_usd": 3.613893,
-      "seconds": 1960.66
+      "seconds": 1961.33
     },
     "formula_1": {
       "correct": 25,
@@ -54,11 +56,12 @@
       "requests": 14673,
       "fresh_calls": 0,
       "errors": 0,
+      "unanswered": 0,
       "prompt_tokens": 5860412,
       "completion_tokens": 356704,
       "reasoning_tokens": 206260,
       "cost_usd": 1.600127,
-      "seconds": 874.55
+      "seconds": 867.68
     },
     "european_football_2": {
       "correct": 14,
@@ -71,11 +74,12 @@
       "requests": 13081,
       "fresh_calls": 0,
       "errors": 0,
+      "unanswered": 0,
       "prompt_tokens": 5587708,
       "completion_tokens": 737761,
       "reasoning_tokens": 579229,
       "cost_usd": 2.002856,
-      "seconds": 1066.25
+      "seconds": 1061.94
     }
   },
   "overall": {
@@ -89,10 +93,11 @@
     "requests": 70925,
     "fresh_calls": 0,
     "errors": 0,
+    "unanswered": 0,
     "prompt_tokens": 29178718,
     "completion_tokens": 3314651,
     "reasoning_tokens": 2494792,
     "cost_usd": 9.813327,
-    "seconds": 5202.04
+    "seconds": 5186.54
   }
 }

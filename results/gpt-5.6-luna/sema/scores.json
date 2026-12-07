@@ -23,7 +23,7 @@
       "completion_tokens": 426718,
       "reasoning_tokens": 320825,
       "cost_usd": 0.804397,
-      "seconds": 903.42
+      "seconds": 899.0
     },
     "superhero": {
       "correct": 7,
@@ -41,7 +41,7 @@
       "completion_tokens": 591565,
       "reasoning_tokens": 452512,
       "cost_usd": 1.02208,
-      "seconds": 989.97
+      "seconds": 982.73
     },
     "formula_1": {
       "correct": 27,
@@ -59,7 +59,7 @@
       "completion_tokens": 181402,
       "reasoning_tokens": 97665,
       "cost_usd": 0.416073,
-      "seconds": 545.99
+      "seconds": 540.73
     },
     "european_football_2": {
       "correct": 12,
@@ -77,7 +77,7 @@
       "completion_tokens": 530989,
       "reasoning_tokens": 443838,
       "cost_usd": 0.808977,
-      "seconds": 816.42
+      "seconds": 809.09
     }
   },
   "overall": {
@@ -96,6 +96,6 @@
     "completion_tokens": 1730674,
     "reasoning_tokens": 1314840,
     "cost_usd": 3.051527,
-    "seconds": 3255.8
+    "seconds": 3231.55
   }
 }
