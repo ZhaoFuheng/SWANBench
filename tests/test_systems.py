@@ -8,8 +8,7 @@ from swan_bench import paths
 from swan_bench.data import load_query, load_questions
 from swan_bench.systems import aisql as aisql_adapter
 from swan_bench.systems.aisql import _json_rows, duckdb_type, ensure_duckdb
-from swan_bench.systems.blendsql import _zero_shot
-from swan_bench.lotus_exec import rows_of
+from swan_bench.program import rows_of
 
 
 def test_sqlite_affinity_maps_to_duckdb_types():
@@ -74,7 +73,7 @@ def _run_stub(system, question, **options):
     from swan_bench.systems import load_system
 
     with Meter(None) as meter:
-        return load_system(system)("stub", meter.url, **options).execute(question, load_query("aisql", question.qid))
+        return load_system(system)("stub", meter.url, **options).execute(question, load_query(system, question.qid))
 
 
 @pytest.mark.slow
@@ -102,10 +101,9 @@ def test_numeric_text_becomes_a_number():
     assert _numeric("3") == 3 and _numeric("1.5") == 1.5 and _numeric(None) is None and _numeric(2) == 2
 
 
-def test_blendsql_prompt_loses_its_one_shot_example():
-    prompt = ("You are a helpful assistant. Output 'True' or 'False'. An example is shown below.\n\n"
-              "QUESTION:\nIs this city in the California Bay Area?\n\nCONTEXT:\n{\"city\": \"San Jose\"}\n\n"
-              "ANSWER:\nTrue\n\n---\n\nQUESTION:\nIs this player tall?\n\nCONTEXT:\n{\"name\": \"Ross\"}\n\nANSWER:\n")
-    assert _zero_shot(prompt) == ("You are a helpful assistant. Output 'True' or 'False'.\n\n"
-                                  "QUESTION:\nIs this player tall?\n\nCONTEXT:\n{\"name\": \"Ross\"}\n\nANSWER:\n")
-    assert _zero_shot("no example here") == "no example here"
+def test_blendsql_model_is_blendsqls_own_class():
+    pytest.importorskip("blendsql")
+    from blendsql.models import OpenAI
+    from swan_bench.systems.blendsql import BlendSQLSystem
+    system = BlendSQLSystem("gpt-5.6-luna", "http://localhost:1", api_key="unused")
+    assert type(system.llm) is OpenAI                         # its prompts go out as BlendSQL writes them

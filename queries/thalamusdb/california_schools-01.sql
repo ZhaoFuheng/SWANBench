@@ -1,0 +1,1 @@
+WITH f AS (SELECT *, 'School: ' || School_Name || '; District: ' || District_Name AS school_district FROM frpm) SELECT DISTINCT SUBSTRING(f.CDSCode, 1, 14) AS CDSCode, f.School_Name FROM f WHERE f.District_Name = 'Chula Vista Elementary' AND NLFILTER(f.school_district, 'Is this a charter school?') LIMIT 5

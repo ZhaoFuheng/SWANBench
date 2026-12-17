@@ -5,19 +5,20 @@ SWAN is a benchmark of **beyond-database questions**: 120 questions over four BI
 have been removed from the database. A system must recover the missing values with an LLM and combine them
 with SQL.
 
-SWAN 2.0 also measures how well a system **plans** its LLM calls. Each question has one query in AISQL
-(DuckDB SQL with `ai_filter`, `ai_classify`, `ai_complete` and `ai_agg`), and seven systems run it:
+SWAN 2.0 also measures how well a system **plans** its LLM calls. Each question is written once, in AISQL
+(DuckDB SQL with `ai_filter`, `ai_classify`, `ai_complete` and `ai_agg`), and seven systems run it, each from
+its own file under `queries/<system>/`:
 
 - **SWAN-AISQL**, DuckDB with the `aisql` extension, runs it as written.
-- **BlendSQL** ([parkervg/blendsql](https://github.com/parkervg/blendsql)) runs an automatic translation.
-- **LOTUS** ([lotus-data/lotus](https://github.com/lotus-data/lotus)) runs an automatic translation into a
-  LOTUS program.
+- **BlendSQL** ([parkervg/blendsql](https://github.com/parkervg/blendsql)) runs the query in BlendSQL.
+- **LOTUS** ([lotus-data/lotus](https://github.com/lotus-data/lotus)) runs the query as a LOTUS program that
+  follows its written order.
 - **PLOP** (Morrila, the plan-level optimizer of the PLOP paper; the authors' DuckDB fork at
-  [DMoRanSky/Morrila](https://github.com/DMoRanSky/Morrila)) runs an automatic translation into its
+  [DMoRanSky/Morrila](https://github.com/DMoRanSky/Morrila)) runs the query in its
   `semantic()` dialect. `--plop-bin` names the fork's shell, built with the three edits that let it talk to
   the proxy (SWAN-AISQL's `aisql-bench/plop_fork.patch`, explained in `PLOP_FORK.md`).
 - **ThalamusDB** ([itrummer/thalamusdb](https://github.com/itrummer/thalamusdb), PyPI `thalamusdb` 0.1.15) runs
-  an automatic translation into its `NLfilter` dialect, with its stop conditions lifted so its approximate
+  the query in its `NLfilter` dialect, with its stop conditions lifted so its approximate
   processing runs to an exact result. Its dialect has boolean filters only, so it answers the 69 questions
   whose AI calls are all `ai_filter`s in a WHERE clause; the rest count as unsupported (score 0, reported
   apart). It runs in its own environment: `scripts/setup_thalamusdb.sh`.
@@ -27,9 +28,12 @@ SWAN 2.0 also measures how well a system **plans** its LLM calls. Each question 
   does, in written order, with every
   AI call handed to Palimpzest as a semantic operator it plans. It runs in its own environment:
   `scripts/setup_palimpzest.sh`.
-- **Sema** (the authors' DuckDB fork, [BITQiKangK/Sema](https://github.com/BITQiKangK/Sema)) runs an automatic
-  translation into its `s'...'` dialect, at its default settings. `--sema-bin` names the fork's shell, built by
+- **Sema** (the authors' DuckDB fork, [BITQiKangK/Sema](https://github.com/BITQiKangK/Sema)) runs the query in
+  its `s'...'` dialect, at its default settings. `--sema-bin` names the fork's shell, built by
   SWAN-AISQL's `aisql-bench/setup_sema.sh`.
+
+The six other systems' files are written from the AISQL query mechanically (`swan-bench translate`) and
+checked in; a run reads a system's file and translates nothing.
 
 The questions give a planner choices (LIMITs, several AI filters, AI calls through joins, ...), and the
 databases repeat each entity about twice. docs/SWAN2_DESIGN.md explains the design and lists every knob.
@@ -113,6 +117,7 @@ uv run swan-bench prepare
 ```bash
 uv run pytest                               # data, oracle answers, translations, scoring
 uv run swan-bench lint                      # every AISQL query is in the form the translators need
+uv run swan-bench translate --check         # every system's query files are what the translators write
 uv run swan-bench check --db formula_1      # SWAN-AISQL, BlendSQL and LOTUS agree on a deterministic stand-in model
 ```
 
@@ -159,10 +164,11 @@ Rows match regardless of column order, floats to 10 significant digits, and URLs
 `www.`, percent-encoding and trailing slash. A query that fails scores 0.
 
 Besides quality, every run records per question the LLM calls, tokens, cost and **latency**
-(wall-clock seconds, model response times included). Latency is reported from fresh runs, or from replays
-with the proxy's latency replay on, which reproduce the recorded response times; a replay without it (the
-quick-start runs through the cache) times the system's own work only. The published results are replays with
-it on, each system alone on one machine with no provider reachable.
+(wall-clock seconds, model response times included). For every system the clock starts when it is handed the
+question's query, with its database open and its client built, and stops at its last row. Latency is reported
+from fresh runs, or from replays with the proxy's latency replay on, which reproduce the recorded response
+times; a replay without it (the quick-start runs through the cache) times the system's own work only. The
+published results are replays with it on, each system alone on one machine with no provider reachable.
 The headline is the mean quality. `swan-bench rescore` recomputes it from a run's stored answers. A question a
 system's dialect cannot express (ThalamusDB: anything but a WHERE-clause
 `ai_filter`) scores 0 and is counted as unsupported; `scores.json` and `swan-bench report` also give the
@@ -171,13 +177,13 @@ mean over the supported questions.
 ## Results
 
 `results/gpt-5.6-luna/` holds the systems' answers, scores and seconds on gpt-5.6-luna, replayed three times
-from the published cache on one machine (a MacBook Air M5, 2026-11-29, SWAN-AISQL on 2026-12-03/04; the protocol is
+from the published cache on one machine (a MacBook Air M5, 2026-12-12, BlendSQL 2026-12-16; the protocol is
 in that folder's README).
 Means over the 120 questions (± standard deviation over the three replays): quality 0.777 for SWAN-AISQL at
-18,549 ± 13 LLM calls and 1,658 ± 2 s, 0.761 for BlendSQL at 59,620 ± 0 calls and 4,950 ± 3 s, 0.752 for LOTUS
-at 69,204 ± 0 calls and 3,998 ± 2 s, 0.698 ± 0.001 for PLOP at 25,635 ± 3 calls and 10,179 ± 2 s, 0.778 for
-Palimpzest (Abacus optimizer) at 70,925 ± 0 calls and 5,181 ± 9 s, and 0.757 for Sema at 57,005 ± 0 calls and
-3,246 ± 13 s. The model's verdicts bound the quality column (that folder's README gives the earlier
+18,551 ± 12 LLM calls and 1,654 ± 2 s, 0.773 for BlendSQL at 30,723 ± 0 calls and 2,077 ± 2 s, 0.752 for LOTUS
+at 69,204 ± 0 calls and 3,997 ± 6 s, 0.697 ± 0.000 for PLOP at 25,636 ± 7 calls and 10,179 ± 4 s, 0.778 for
+Palimpzest (Abacus optimizer) at 70,925 ± 0 calls and 5,166 ± 4 s, and 0.757 for Sema at 57,005 ± 0 calls and
+3,243 ± 9 s. The model's verdicts bound the quality column (that folder's README gives the earlier
 recordings); calls, cost and latency are the separation.
 SWAN 1.x results are in `swan1/results/`.
 
@@ -186,7 +192,8 @@ SWAN 1.x results are in `swan1/results/`.
 | path | contents |
 |---|---|
 | `data/questions/<db>.csv` | the questions: `qid`, `db`, `question`, `evidence`, `difficulty`, `shape`, `gold_sql` |
-| `queries/aisql/<qid>.sql` | the query every system runs |
+| `queries/aisql/<qid>.sql` | the question's AISQL query; SWAN-AISQL runs it as written |
+| `queries/<system>/<qid>.sql` | the query as each other system runs it (`.py` programs for LOTUS and Palimpzest), written from the AISQL query by `swan-bench translate` |
 | `queries/oracle/<qid>.sql` | the same query with the true values in place of the AI calls; it returns the gold answer |
 | `data/swan2.json` | the database build: seed, target size, mean copies, what is sampled and duplicated |
 | `data/masked_columns.json` | the hidden columns |
@@ -210,7 +217,7 @@ Adding or editing a question: docs/SWAN2_AUTHORING.md.
 scripts/                 run_swan_aisql.sh, run_blendsql.sh, run_lotus.sh, setup_thalamusdb.sh, setup_palimpzest.sh
 src/swan_bench/          the benchmark: database build, AISQL language, translators, meter, runner, scoring
 src/swan_bench/systems/  one adapter per system (SWAN-AISQL, BlendSQL, LOTUS, PLOP, ThalamusDB, Palimpzest, Sema)
-queries/                 the AISQL and oracle queries
+queries/                 every system's queries, and the oracle queries
 swan1/                   SWAN 1.x: its questions, per-system queries, results and the 2024 migration scripts
 results/gpt-5.6-luna/    SWAN 2.0 answers and scores per system
 results/blendsql_2024/   the 2024 BlendSQL logs (5-shot logs in Git LFS)

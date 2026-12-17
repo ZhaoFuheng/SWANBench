@@ -19,6 +19,7 @@ class _Silent:
     """A system that returns no rows; `stop_at` makes its n-th question end the way Ctrl-C would."""
 
     name = "silent"
+    queries = "aisql"  # the folder its queries are read from
     stop_at = None
 
     def __init__(self, model, endpoint, **options):

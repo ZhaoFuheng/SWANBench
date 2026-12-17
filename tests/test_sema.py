@@ -10,6 +10,7 @@ from swan_bench import paths
 from swan_bench.aisql import Unsupported
 from swan_bench.data import load_query, load_questions
 from swan_bench.systems import sema
+from swan_bench.translate import database_labels
 from swan_bench.translate_sema import to_sema
 
 FILTER = "ai_filter('Context:\n[name]: «' || t.name || '»\n\n\nClaim: Is it big? name')"
@@ -124,7 +125,7 @@ def test_every_query_translates(question):
 def test_label_subqueries_get_the_databases_labels(question):
     if not paths.database_path(question.db, masked=True).is_file():
         pytest.skip("run `swan-bench prepare` first")
-    out = to_sema(load_query("aisql", question.qid).strip().rstrip(";"), sema.SemaSystem._labels(question.db))
+    out = to_sema(load_query("aisql", question.qid).strip().rstrip(";"), database_labels(question.db))
     labels = out.split("Answer with exactly one of: ", 1)[1].split(".'", 1)[0].split(", ")
     assert len(labels) > 2 and labels == sorted(labels) and all(label.strip() == label and label for label in labels)
     assert ("’" in out) == ("replace(trim(" in out)  # a label with an apostrophe comes back as the database spells it
@@ -146,7 +147,7 @@ def test_the_adapter_runs_sema_at_its_default_settings_and_reads_its_rows(tmp_pa
                          "open(once[0], 'w').write('[{\"column_name\": \"n\", \"column_type\": \"HUGEINT\"}]')\n"
                          "open(once[1], 'w').write('[{\"n\": \"170141183460469231731687303715884105727\"}]')\n")
     question = QUESTIONS[0]
-    rows = system.execute(question, f"SELECT t.name FROM t WHERE {FILTER}")
+    rows = system.execute(question, "SELECT t.name FROM t WHERE s'Is it big? {t.name}'\n")  # queries/sema/<qid>.sql
     assert rows == [(170141183460469231731687303715884105727,)]  # a number the shell prints as text
     args, script = seen.read_text().split("\n", 1)
     assert args == repr(["-init", "/dev/null", "-readonly", "-bail", str(tmp_path / "db.duckdb")])  # no ~/.duckdbrc
@@ -162,7 +163,7 @@ def test_the_adapter_runs_sema_at_its_default_settings_and_reads_its_rows(tmp_pa
 def test_a_query_sema_cannot_run_is_an_error_not_an_empty_answer(tmp_path, monkeypatch):
     system = _fake_shell(tmp_path, monkeypatch, "sys.stderr.write('Binder Error: no such table\\n')\nsys.exit(1)\n")
     with pytest.raises(RuntimeError, match="no such table"):
-        system.execute(QUESTIONS[0], f"SELECT t.name FROM t WHERE {FILTER}")
+        system.execute(QUESTIONS[0], "SELECT t.name FROM t WHERE s'Is it big? {t.name}'")
 
 
 def test_a_relative_path_to_the_shell_still_works_from_a_querys_own_directory(tmp_path, monkeypatch):

@@ -1,0 +1,45 @@
+"""SWAN 2.0 european_football_2-14: the LOTUS program.
+
+The steps of queries/aisql/european_football_2-14.sql in the order it writes them; each db.sem_* call is one
+LOTUS operator over a column of the current rows. Written by `swan-bench translate`.
+"""
+
+
+def run(db):
+    f1 = db.sql("""
+        SELECT DISTINCT
+          Player.player_name,
+          Player.weight,
+          pa.date AS record_date,
+          pa.overall_rating
+        FROM Player
+        INNER JOIN Player_Attributes AS pa
+          ON Player.player_api_id = pa.player_api_id
+        WHERE
+          SUBSTRING(pa.date, 1, 4) = '2016'
+    """)
+    db.table('r', f1)
+    f2 = db.sql("""
+        SELECT
+          r.player_name AS "r__player_name",
+          r.weight AS "r__weight",
+          r.record_date AS "r__record_date",
+          r.overall_rating AS "r__overall_rating"
+        FROM r
+    """)
+    f3 = db.sem_classify(f2, on='r__player_name', into='__swan_ai_1', name='player_name', question='Which foot does this football player prefer?', labels=['left', 'right'])
+    db.table('__swan_frame', f3)
+    f4 = db.sql("""
+        SELECT
+          "r__player_name" AS player_name,
+          "r__overall_rating" AS overall_rating,
+          "__swan_ai_1" AS preferred_foot
+        FROM __swan_frame
+        ORDER BY
+          "r__overall_rating" DESC,
+          "r__player_name" NULLS LAST,
+          "r__weight" NULLS LAST,
+          "r__record_date" NULLS LAST
+        LIMIT 10
+    """)
+    return f4

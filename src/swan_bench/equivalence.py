@@ -1,5 +1,6 @@
-"""Check that BlendSQL and LOTUS run the same query as SWAN-AISQL: all three systems answer every AI call
-through the shadow model (`shadow.py`), so their results must be identical. `swan-bench check` runs it."""
+"""Check that BlendSQL's and LOTUS's queries (`queries/blendsql/`, `queries/lotus/`) ask what the AISQL query
+asks: all three systems answer every AI call through the shadow model (`shadow.py`), so their results must be
+identical. `swan-bench check` runs it."""
 
 from . import paths
 from .aisql import ai_calls, parse
@@ -40,7 +41,7 @@ def check(questions, duckdb_bin: str, systems=("aisql", "blendsql", "lotus")) ->
             for s, system in runners.items():
                 meter.reset()
                 try:
-                    results[s] = system.execute(q, queries[q.qid])
+                    results[s] = system.execute(q, load_query(s, q.qid))
                     record[s] = {"rows": len(results[s]), "calls": meter.snapshot()["requests"]}
                 except Exception as ex:  # noqa: BLE001
                     record[s] = {"error": f"{type(ex).__name__}: {ex}"[:300]}

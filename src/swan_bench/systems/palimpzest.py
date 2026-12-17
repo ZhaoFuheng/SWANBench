@@ -1,5 +1,5 @@
-"""Palimpzest (MIT DSG; PyPI `palimpzest`) with its Abacus optimizer. Runs the question's AISQL query the
-way `lotus_exec.py` runs it for LOTUS, in the query's written order, with every semantic operator handed to
+"""Palimpzest (MIT DSG; PyPI `palimpzest`) with its Abacus optimizer. Runs the question's program
+(`queries/palimpzest/`): the steps of the AISQL query in its written order, as for LOTUS, with every semantic operator handed to
 Palimpzest: one `sem_filter` / `sem_add_columns` / `sem_agg` program per AI call over the rows it reaches,
 whose physical plan Abacus chooses (`optimizer_strategy="pareto"`) with its default cost model: Palimpzest
 runs its sample-based cost estimation only when given a validator or training set, which the benchmark
@@ -24,14 +24,13 @@ import subprocess
 from pathlib import Path
 
 from .. import paths
-from ..aisql import AICall
 
 SERVER = Path(__file__).resolve().parent.parent / "palimpzest_ops_server.py"
 DEFAULT_PYTHON = paths.ROOT / ".venv-palimpzest" / "bin" / "python"
 
 
 class PalimpzestOps:
-    """The LOTUS-executor operator interface (`filter` / `complete` / `classify` / `agg`), served by Palimpzest."""
+    """The operators a program calls (`filter` / `complete` / `classify` / `agg`), served by Palimpzest."""
 
     def __init__(self, python: str, model: str, endpoint: str, concurrency: int, optimizer: str, policy: str):
         paths.RUNS.mkdir(parents=True, exist_ok=True)
@@ -39,6 +38,9 @@ class PalimpzestOps:
         self.proc = subprocess.Popen([python, str(SERVER), model, endpoint, str(concurrency), "--optimizer", optimizer,
                                       "--policy", policy], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                      stderr=open(self.log, "a"), text=True, bufsize=1)  # noqa: SIM115 -- closed with the process
+        if not self.proc.stdout.readline():  # its first line says Palimpzest is imported: no question waits for that
+            tail = self.log.read_text()[-2000:] if self.log.exists() else ""
+            raise SystemExit(f"the Palimpzest server did not start (code {self.proc.poll()}); its stderr ends with:\n{tail}")
 
     def _ask(self, req: dict) -> list:
         self.proc.stdin.write(json.dumps(req, default=str) + "\n")
@@ -52,17 +54,17 @@ class PalimpzestOps:
             raise RuntimeError(resp["error"])
         return resp["answers"]
 
-    def filter(self, call: AICall, values: list) -> list:
-        return [bool(v) for v in self._ask({"op": "filter", "name": call.name, "question": call.question, "values": values})]
+    def filter(self, question: str, name: str, values: list) -> list:
+        return [bool(v) for v in self._ask({"op": "filter", "name": name, "question": question, "values": values})]
 
-    def complete(self, call: AICall, values: list) -> list:
-        return self._ask({"op": "complete", "name": call.name, "question": call.question, "suffix": call.suffix, "values": values})
+    def complete(self, question: str, name: str, suffix: str, values: list) -> list:
+        return self._ask({"op": "complete", "name": name, "question": question, "suffix": suffix, "values": values})
 
-    def classify(self, call: AICall, values: list, labels: list[str]) -> list:
-        return self._ask({"op": "classify", "name": call.name, "question": call.question, "labels": labels, "values": values})
+    def classify(self, question: str, name: str, labels: list[str], values: list) -> list:
+        return self._ask({"op": "classify", "name": name, "question": question, "labels": labels, "values": values})
 
-    def agg(self, call: AICall, values: list) -> str:
-        return self._ask({"op": "agg", "name": call.name, "instruction": call.instruction, "values": values})[0]
+    def agg(self, instruction: str, name: str, values: list) -> str:
+        return self._ask({"op": "agg", "name": name, "instruction": instruction, "values": values})[0]
 
     def close(self) -> None:
         try:
@@ -88,14 +90,22 @@ class PalimpzestSystem:
             raise SystemExit("Palimpzest has no stub mode: run it against an endpoint")
         self.ops = PalimpzestOps(python, model, endpoint, concurrency, optimizer, policy)
 
-    def execute(self, question, query: str) -> list[tuple]:
-        from ..lotus_exec import LotusExecutor, rows_of
+    def prepare(self, question, query: str) -> None:
+        from ..program import Database, load_program
 
-        executor = LotusExecutor(paths.require_database(question.db, masked=True), ops=self.ops)
+        self._ready = (question.qid, load_program(query, f"queries/palimpzest/{question.qid}.py"),
+                       Database(paths.require_database(question.db, masked=True), self.ops))
+
+    def execute(self, question, query: str) -> list[tuple]:
+        from ..program import rows_of
+
+        if getattr(self, "_ready", (None,))[0] != question.qid:
+            self.prepare(question, query)
+        (_, run, db), self._ready = self._ready, (None, None, None)
         try:
-            return rows_of(executor.run(query))
+            return rows_of(run(db))
         finally:
-            executor.close()
+            db.close()
 
     def close(self) -> None:
         self.ops.close()

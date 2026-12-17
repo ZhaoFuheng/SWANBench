@@ -37,6 +37,8 @@ kind of hidden value it needs, and is reshaped so that a query engine has someth
 - DuckDB SQL that means the same in sqlite: double-quoted identifiers, `//` for integer division, `DOUBLE`
   not `REAL`, no correlated subqueries, AI calls only in INNER joins' ON. sqlglot translates the rest for
   BlendSQL and LOTUS; `swan-bench check` proves the translation kept the meaning.
+- After writing or editing the AISQL query, `swan-bench translate` writes the other systems' files
+  (`queries/<system>/<qid>.*`); commit them with it.
 
 ## The gold and oracle queries
 
@@ -75,6 +77,7 @@ kind of hidden value it needs, and is reshaped so that a query engine has someth
 
 ```bash
 uv run swan-bench lint --db <db>      # prompt form
+uv run swan-bench translate           # write every other system's query from the AISQL query
 uv run swan-bench check --db <db>     # every system gives identical results on the shadow model
 uv run pytest -k oracle               # oracle == gold for every question
 ```

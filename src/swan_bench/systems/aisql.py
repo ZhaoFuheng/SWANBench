@@ -9,6 +9,7 @@ version always matches. Every query runs in a fresh CLI process with JSON output
 import csv
 import json
 import os
+import re
 import sqlite3
 import subprocess
 import tempfile
@@ -115,6 +116,15 @@ def _json_rows(path: Path) -> list[tuple]:
     return [tuple(v for _, v in pairs) for pairs in json.loads(text, object_pairs_hook=list)]
 
 
+_RUN_TIME = re.compile(r"^Run Time \(s\): real ([0-9.]+)", re.MULTILINE)
+
+
+def shell_seconds(stdout: str) -> float | None:
+    """The shell's own timing of the one statement run under `.timer on`: executing it and writing its result."""
+    m = _RUN_TIME.search(stdout or "")
+    return float(m.group(1)) if m else None
+
+
 class AISQLSystem:
     name = "aisql"
 
@@ -142,13 +152,18 @@ class AISQLSystem:
             lines.append(f"SET ai_typesafe_endpoint = '{self.endpoint}';")
         return "\n".join(lines)
 
+    def prepare(self, question, query: str) -> None:
+        ensure_duckdb(question.db, self.duckdb_bin)
+
     def execute(self, question, query: str) -> list[tuple]:
         db_file = ensure_duckdb(question.db, self.duckdb_bin)
         with tempfile.TemporaryDirectory() as tmp:
             out, usage, desc = Path(tmp) / "out.json", Path(tmp) / "usage.json", Path(tmp) / "describe.json"
             sql = query.strip().rstrip(";")
-            # DESCRIBE only binds the query (no AI call); it gives the column types for _NUMERIC_AS_TEXT
-            script = (f"{self._preamble()}\n.mode json\n.once {desc}\nDESCRIBE {sql};\n.once {out}\n{sql};\n"
+            # DESCRIBE only binds the query (no AI call); it gives the column types for _NUMERIC_AS_TEXT.
+            # The shell's timer is on for the query statement alone: the latency is the query's
+            script = (f"{self._preamble()}\n.mode json\n.once {desc}\nDESCRIBE {sql};\n"
+                      f".timer on\n.once {out}\n{sql};\n.timer off\n"
                       f".once {usage}\n"
                       "SELECT sum(llm_calls)::BIGINT AS llm_calls, "
                       "sum(cache_hits)::BIGINT AS cache_hits, sum(failed_calls)::BIGINT AS failed_calls, "
@@ -157,6 +172,7 @@ class AISQLSystem:
             # environment carries an AI coding agent's marker and stdout is a pipe: pin it off
             p = subprocess.run([self.duckdb_bin, "-readonly", "-bail", str(db_file)], input=script, text=True,
                                capture_output=True, timeout=self.timeout, env=_NO_AGENT_ENV)
+            self.seconds = shell_seconds(p.stdout)
             rows = _json_rows(out)
             types = [r[1] for r in _json_rows(desc)]
             numeric = [i for i, t in enumerate(types) if t.split("(")[0] in _NUMERIC_AS_TEXT]

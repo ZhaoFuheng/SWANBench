@@ -33,4 +33,7 @@ def to_plop(query: str) -> str:
             labels = exp.Anonymous(this="array_to_string", expressions=[args[1].copy(), exp.Literal.string(", ")])
             prompt = exp.DPipe(this=exp.DPipe(this=prompt, expression=exp.Literal.string(LABELS_LEAD)), expression=labels)
         node.replace(exp.Anonymous(this=PLOP_FUNCTION[fn], expressions=[prompt]))
+    # `list(...)` keeps its name: a sqlglot release that reads it as ARRAY_AGG would write that name back
+    for node in list(tree.find_all(exp.ArrayAgg)):
+        node.replace(exp.Anonymous(this="LIST", expressions=[node.this.copy()]))
     return tree.sql("duckdb")

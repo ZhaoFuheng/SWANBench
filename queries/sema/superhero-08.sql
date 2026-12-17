@@ -1,0 +1,1 @@
+SELECT DISTINCT T1.superhero_name FROM superhero AS T1 WHERE s'Is this superhero male? {T1.superhero_name}' AND s'Does this superhero have blue eyes? {T1.superhero_name}' AND s'Does this superhero have blond hair? {T1.superhero_name}'

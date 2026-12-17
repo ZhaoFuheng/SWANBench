@@ -1,9 +1,11 @@
 """Run one system over the benchmark and score it.
 
-For each question, the gold query runs on the ORIGINAL database and the question's AISQL query, through
-the system, on the MASKED one; `quality.py` scores the answer (quality, and the 2024 exact match). A query
-that raises scores 0. The system's LLM traffic goes through a `Meter`, so calls, tokens, cost and latency
-are measured the same way for every system. Questions run one at a time. A system that answers a failed model
+For each question, the gold query runs on the ORIGINAL database and the system's own query for the question
+(`queries/<system>/`) on the MASKED one; `quality.py` scores the answer (quality, and the 2024 exact match). A
+query that raises scores 0, and so does a question the system has no query for (its dialect cannot express it:
+counted apart, as unsupported). The system's LLM traffic goes through a `Meter`, so calls, tokens and cost are
+measured the same way for every system, and `timed` puts the latency clock in the same place for each.
+Questions run one at a time. A system that answers a failed model
 call with a default of its own instead of raising (`answers_failed_calls`: Sema returns false or an empty string)
 gets an error for a question during which a model request failed: a request that failed may have been retried and
 answered, but when two rows send the same text a call that failed for good cannot be told from a retried one.
@@ -26,7 +28,7 @@ from datetime import datetime, timezone
 
 from . import paths
 from .aisql import Unsupported
-from .data import load_query, load_questions
+from .data import has_query, load_query, load_questions
 from .execution import execute
 from .meter import Meter
 from .quality import exact_match, quality
@@ -130,6 +132,36 @@ def other_configuration(saved: dict, meta: dict) -> str | None:
     return ", ".join(f"{k} {old.get(k)!r} (this run: {new.get(k)!r})" for k in differ) or None
 
 
+class QueryFailed(Exception):
+    """A query that failed while it ran: the error, and the time it had taken."""
+
+    def __init__(self, error: Exception, seconds: float):
+        super().__init__(str(error))
+        self.error, self.seconds = error, seconds
+
+
+def timed(system, question, query: str) -> tuple[list[tuple], float]:
+    """Run a system's query for a question: its rows and its latency in seconds.
+
+    The clock is in the same place for every system: it starts when the system is handed the query, with the
+    database open (or converted, or loaded), the settings applied and the client built, and it stops when the
+    last result row has been delivered. `prepare` is everything before that and is not timed. A system that runs
+    the query in a process of its own times it there (`system.seconds`: the shell's own timer around the query
+    statement), so starting that process is not part of any system's latency either."""
+    prepare = getattr(system, "prepare", None)
+    if prepare is not None:
+        prepare(question, query)
+    system.seconds = None
+    start = time.perf_counter()
+    try:
+        rows = system.execute(question, query)
+    except Exception as ex:  # noqa: BLE001
+        own = system.seconds
+        raise QueryFailed(ex, own if own is not None else time.perf_counter() - start) from ex
+    elapsed = time.perf_counter() - start
+    return rows, system.seconds if system.seconds is not None else elapsed
+
+
 def run(system_name: str, model: str, endpoint: str | None, databases=paths.DATABASES, qids=None,
         tag: str | None = None, rerun: bool = False, retry_errors: bool = False, budget: float | None = None,
         **options) -> dict:
@@ -157,6 +189,7 @@ def run(system_name: str, model: str, endpoint: str | None, databases=paths.DATA
     spend0 = _proxy_spend(endpoint)
     with Meter(endpoint) as meter:
         system = system_cls(model, meter.url, **options)
+        kind = getattr(system, "queries", system_name)  # the folder under queries/ this system's queries are in
         write_scores(run_dir, meta)  # the configuration is on disk before the first answer: an interrupted run keeps it
         for q in todo:
             if budget is not None and spend0 is not None:
@@ -165,23 +198,28 @@ def run(system_name: str, model: str, endpoint: str | None, databases=paths.DATA
                     print(f"stopping: ${spent:.2f} of new spend is over the --budget of ${budget:.2f}", flush=True)
                     break
             gold = execute(paths.require_database(q.db), q.gold_sql)
-            query = load_query("aisql", q.qid)  # SWAN 2.0: one query, every system
+            aisql = load_query("aisql", q.qid)  # the question as written: scoring reads what its LIMIT asks for
             record = {"qid": q.qid, "db": q.db, "match": False, "quality": 0.0, "error": None}
             meter.reset()
             misses0 = meter.upstream_misses()
-            start = time.time()
+            seconds = 0.0
             try:
-                predicted = system.execute(q, query)
-                record["match"] = exact_match(predicted, gold, q.gold_sql, query)
-                record.update(quality(predicted, gold, q.gold_sql, query))
+                if not has_query(kind, q.qid):
+                    raise Unsupported(f"{system_name}'s dialect cannot express this question: "
+                                      f"it has no query under queries/{kind}/")
+                predicted, seconds = timed(system, q, load_query(kind, q.qid))
+                record["match"] = exact_match(predicted, gold, q.gold_sql, aisql)
+                record.update(quality(predicted, gold, q.gold_sql, aisql))
                 record["n_rows"], record["n_gold"] = len(predicted), len(gold)
                 record["rows"] = [list(r) for r in predicted[:MAX_STORED_ROWS]]
             except Unsupported as ex:  # the system's dialect cannot express the question: wrong answer, counted apart
                 record["error"] = f"{type(ex).__name__}: {ex}"[:1000]
                 record["unsupported"] = True
-            except Exception as ex:  # noqa: BLE001 -- a failing query is a wrong answer, recorded
+            except QueryFailed as ex:  # noqa: BLE001 -- a failing query is a wrong answer, recorded
+                record["error"], seconds = f"{type(ex.error).__name__}: {ex.error}"[:1000], ex.seconds
+            except Exception as ex:  # noqa: BLE001 -- so is one whose database or query could not be made ready
                 record["error"] = f"{type(ex).__name__}: {ex}"[:1000]
-            record["seconds"] = round(time.time() - start, 2)
+            record["seconds"] = round(seconds, 2)
             record.update(meter.snapshot())
             if record["error"] is None and record["errors"] and getattr(system, "answers_failed_calls", False):
                 # the system puts its own default where a model answer is missing and returns rows all the same. Any

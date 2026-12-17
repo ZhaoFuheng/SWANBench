@@ -83,6 +83,17 @@ def _cmd_lint(args) -> None:
     raise SystemExit(1 if bad else 0)
 
 
+def _cmd_translate(args) -> None:
+    from .translate import TRANSLATED, write
+
+    changed = write(args.system or TRANSLATED, check=args.check)
+    for system, files in changed.items():
+        for f in files:
+            print(("differs: " if args.check else "wrote: ") + f)
+        print(f"{system}: {len(files)} file(s) " + ("differ from what the translator writes" if args.check else "written"))
+    raise SystemExit(1 if args.check and any(changed.values()) else 0)
+
+
 def _cmd_check(args) -> None:
     from .data import load_questions
     from .equivalence import check
@@ -182,6 +193,11 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--db", choices=paths.DATABASES)
     p.add_argument("--qid", action="append")
     p.set_defaults(func=_cmd_lint)
+
+    p = sub.add_parser("translate", help="write each system's queries (queries/<system>/) from the AISQL queries")
+    p.add_argument("--system", action="append", choices=["blendsql", "plop", "sema", "thalamusdb", "lotus", "palimpzest"])
+    p.add_argument("--check", action="store_true", help="write nothing; fail if a file differs from its translation")
+    p.set_defaults(func=_cmd_translate)
 
     p = sub.add_parser("check", help="run every system on the shadow model; their results must be identical")
     p.add_argument("--db", action="append", choices=paths.DATABASES)

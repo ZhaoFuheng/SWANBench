@@ -6,7 +6,6 @@ import pytest
 
 from swan_bench import paths
 from swan_bench.data import load_query, load_questions
-from swan_bench.translate_blendsql import to_blendsql
 
 blendsql = pytest.importorskip("blendsql")
 pytestmark = pytest.mark.blendsql
@@ -34,4 +33,4 @@ def make_engine():
 
 @pytest.mark.parametrize("question", load_questions(), ids=lambda q: q.qid)
 def test_query_runs_on_masked_database(make_engine, question):
-    make_engine(question.db).execute(to_blendsql(load_query("aisql", question.qid)))
+    make_engine(question.db).execute(load_query("blendsql", question.qid))

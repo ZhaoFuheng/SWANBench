@@ -1,5 +1,5 @@
-"""LOTUS: semantic operators on pandas DataFrames. Runs the question's AISQL query as the LOTUS program
-derived from it mechanically (`lotus_exec.py`).
+"""LOTUS: semantic operators on pandas DataFrames. Runs the question's LOTUS program (`queries/lotus/`), which
+follows the AISQL query's written order (`program.py` is what a program runs on).
 
 Every LLM call goes through LOTUS's operators (`sem_filter`, `sem_map`, `sem_agg`). LOTUS's in-process cache
 is on (its own `enable_cache` setting) and emptied before each question: the benchmark rule is that one
@@ -34,12 +34,20 @@ class LotusSystem:
         self.lm = LM(model=lm_model, api_key=api_key or "unused", max_batch_size=concurrency, **kwargs)
         lotus.settings.configure(lm=self.lm)
 
-    def execute(self, question, query: str) -> list[tuple]:
-        from ..lotus_exec import LotusExecutor, rows_of
+    def prepare(self, question, query: str) -> None:
+        from ..program import Database, LotusOps, load_program
 
         self.lm.reset_cache(self.cache_size)  # query-scoped: an earlier question's answers never serve this one
-        executor = LotusExecutor(paths.require_database(question.db, masked=True))
+        self._ready = (question.qid, load_program(query, f"queries/lotus/{question.qid}.py"),
+                       Database(paths.require_database(question.db, masked=True), LotusOps()))
+
+    def execute(self, question, query: str) -> list[tuple]:
+        from ..program import rows_of
+
+        if getattr(self, "_ready", (None,))[0] != question.qid:
+            self.prepare(question, query)
+        (_, run, db), self._ready = self._ready, (None, None, None)
         try:
-            return rows_of(executor.run(query))
+            return rows_of(run(db))
         finally:
-            executor.close()
+            db.close()
