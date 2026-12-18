@@ -135,12 +135,13 @@ def _cmd_report(args) -> None:
           f"{'tokens':>11} {'cost $':>8} {'seconds':>9}")
     for system, tag, db, s in rows:
         tokens = (s["prompt_tokens"] or 0) + (s["completion_tokens"] or 0)
+        cost = f"{s['cost_usd']:8.2f}" if s["cost_usd"] is not None else f"{'-':>8}"  # not known: never shown as 0
         qual = f"{s['quality']:.3f}" if s.get("quality") is not None else "-"
         if s.get("unsupported"):  # macro over all questions, then over the ones the system's dialect expresses
             qual += f" ({s['quality_supported']:.3f}/{s['total'] - s['unsupported']}q)"
         print(f"{system:9} {tag:18} {db:20} {qual:>7} {s['correct']:>3}/{s['total']:<4} {s.get('failed') or 0:6} "
               f"{s['requests'] or 0:8} {s['fresh_calls'] if s['fresh_calls'] is not None else '-':>7} "
-              f"{tokens:11} {s['cost_usd'] or 0:8.2f} {s['seconds'] or 0:9.0f}")
+              f"{tokens:11} {cost} {s['seconds'] or 0:9.0f}")
 
 
 def main(argv: list[str] | None = None) -> None:

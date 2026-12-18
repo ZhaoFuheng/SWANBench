@@ -183,6 +183,18 @@ def test_a_failed_request_is_an_error_even_when_another_row_got_the_same_text_an
     assert report["overall"]["failed"] == 2 and report["overall"]["unanswered"] == 0
 
 
+def test_a_total_cost_is_not_known_when_a_question_has_none():
+    """The meter gives no cost for a question one of whose answers it could not price. Its database's total and
+    the overall total are then not known either: the sum of the other questions would be too low a cost."""
+    def record(cost):
+        return {"match": True, "quality": 1.0, "error": None, "requests": 2, "seconds": 1.0, "cost_usd": cost}
+
+    assert harness.summarize([record(0.25), record(0.5)])["cost_usd"] == 0.75
+    partly = harness.summarize([record(0.25), record(None)])
+    assert partly["cost_usd"] is None and partly["requests"] == 4 and partly["quality"] == 1.0
+    assert harness.usd(None) == "n/a" and harness.usd(0.12345) == "0.1235"
+
+
 def test_configurations_are_compared_on_what_a_file_holds():
     meta = {"model": "m", "options": {"concurrency": 20, "sema_bin": "/a", "settings": {"ai_concurrency": 20}}}
     assert other_configuration({}, meta) is None  # an older run directory that does not say

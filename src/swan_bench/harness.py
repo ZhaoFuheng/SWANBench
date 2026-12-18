@@ -77,7 +77,14 @@ def summarize(records: list[dict]) -> dict:
     for k in SUMMED:
         vals = [r.get(k) for r in records if r.get(k) is not None]
         out[k] = round(sum(vals), 6) if vals else None
+    if any(r.get("cost_usd") is None for r in records):
+        out["cost_usd"] = None  # a question whose cost is not known (the meter could not price an answer): no total
     return out
+
+
+def usd(cost) -> str:
+    """A cost for a log line."""
+    return "n/a" if cost is None else f"{cost:.4f}"
 
 
 def write_scores(run_dir, meta: dict) -> dict:
@@ -221,6 +228,7 @@ def run(system_name: str, model: str, endpoint: str | None, databases=paths.DATA
                 record["error"] = f"{type(ex).__name__}: {ex}"[:1000]
             record["seconds"] = round(seconds, 2)
             record.update(meter.snapshot())
+            unpriced = meter.unpriced
             if record["error"] is None and record["errors"] and getattr(system, "answers_failed_calls", False):
                 # the system puts its own default where a model answer is missing and returns rows all the same. Any
                 # failed request counts: `unanswered` sees only the texts no request got an answer for, and a failed
@@ -238,13 +246,15 @@ def run(system_name: str, model: str, endpoint: str | None, databases=paths.DATA
             verdict = (f"quality {record['quality']:.2f}" + (" (exact)" if record["match"] else "")
                        if not record["error"] else "ERROR " + record["error"][:80])
             failed = f" failed_requests={record['errors']}" if record["errors"] else ""
+            if unpriced:
+                failed += f" unpriced_answers={unpriced}"  # no cost header and no usage or listed price: no cost
             print(f"{q.qid:24} {record['seconds']:8.1f}s calls={record['requests']:6} "
-                  f"fresh={record['fresh_calls']!s:>6}{failed} ${record['cost_usd']:.4f}  {verdict}", flush=True)
+                  f"fresh={record['fresh_calls']!s:>6}{failed} ${usd(record['cost_usd'])}  {verdict}", flush=True)
         if hasattr(system, "close"):
             system.close()
     report = write_scores(run_dir, meta)
     o = report["overall"]
     unsupported = f" ({o['unsupported']} unsupported; {o['quality_supported']} on the rest)" if o.get("unsupported") else ""
-    print(f"{system_name}: quality {o['quality']}{unsupported}, {o['correct']}/{o['total']} exact, {o['requests']} calls, ${o['cost_usd']}, "
+    print(f"{system_name}: quality {o['quality']}{unsupported}, {o['correct']}/{o['total']} exact, {o['requests']} calls, ${o['cost_usd'] if o['cost_usd'] is not None else 'n/a'}, "
           f"{o['seconds']}s -> {(run_dir / 'scores.json').relative_to(paths.ROOT)}", flush=True)
     return report
