@@ -1,5 +1,5 @@
-"""Sema (VLDB 2026): runs the question's AISQL query translated into its dialect (`translate_sema.py`) on the
-authors' DuckDB fork, with its own settings (a lone filter or map asks one row per request).
+"""Sema (VLDB 2026): runs the question's query in its `s'...'` dialect (`queries/sema/`) on the authors'
+DuckDB fork, with its own settings (a lone filter or map asks one row per request).
 
 The fork is public (github.com/BITQiKangK/Sema); this adapter needs its shell (`--sema-bin` / `SWAN_SEMA_BIN`),
 built by SWAN-AISQL's `aisql-bench/setup_sema.sh` (pinned commit, `sema_fork.patch`). The fork cannot open the
@@ -15,18 +15,12 @@ so the cap holds for the process. Every Sema setting stays at its default (seman
 """
 
 import os
-import sqlite3
 import subprocess
 import tempfile
 from pathlib import Path
 
 from .. import paths
-from ..translate_sema import to_sema
-from .aisql import _NUMERIC_AS_TEXT, _json_rows, _numeric, ensure_duckdb
-
-
-def _quote(name: str) -> str:
-    return '"' + name.replace('"', '""') + '"'
+from .aisql import _NO_RC, _NUMERIC_AS_TEXT, _json_rows, _numeric, ensure_duckdb, shell_seconds
 
 
 def sema_duckdb_path(db: str) -> Path:
@@ -50,32 +44,24 @@ class SemaSystem:
         self.env = {**os.environ, "DUCKDB_AGENT_MODE": "0", "SEMA_LLM_MAX_CONNECTIONS": str(concurrency),
                     "SEMA_LLM_TIMEOUT_S": "1800"}
 
-    @staticmethod
-    def _labels(db: str):
-        source = paths.require_database(db, masked=True)
-
-        def resolve(table: str, column: str) -> list[str]:
-            con = sqlite3.connect(f"file:{source}?mode=ro", uri=True)
-            try:
-                return [str(r[0]) for r in con.execute(
-                    f"SELECT DISTINCT {_quote(column)} FROM {_quote(table)} WHERE {_quote(column)} IS NOT NULL ORDER BY 1")]
-            finally:
-                con.close()
-        return resolve
+    def prepare(self, question, query: str) -> None:
+        ensure_duckdb(question.db, self.sema_bin, target=sema_duckdb_path(question.db))
 
     def execute(self, question, query: str) -> list[tuple]:
         db_file = ensure_duckdb(question.db, self.sema_bin, target=sema_duckdb_path(question.db))
-        sql = to_sema(query.strip().rstrip(";"), self._labels(question.db))
+        sql = query.strip().rstrip(";")
         model = self.model.replace("'", "''")
         settings = (f"SET llm_url='{self.endpoint}/v1/chat/completions';\nSET llm_model='{model}';\n"
                     f"SET llm_api_key='{self.api_key}';\nSET threads=1;\n")
         with tempfile.TemporaryDirectory() as tmp:
             out, desc = Path(tmp) / "out.json", Path(tmp) / "describe.json"
             # DESCRIBE binds the query without running it (Sema calls the model only while executing): the column
-            # types tell which numbers arrive as text
-            script = f"{settings}.mode json\n.once {desc}\nDESCRIBE {sql};\n.once {out}\n{sql};\n"
-            p = subprocess.run([self.sema_bin, "-init", os.devnull, "-readonly", "-bail", str(db_file)], input=script, text=True,
+            # types tell which numbers arrive as text. The shell's timer is on for the query statement alone
+            script = (f"{settings}.mode json\n.once {desc}\nDESCRIBE {sql};\n"
+                      f".timer on\n.once {out}\n{sql};\n.timer off\n")
+            p = subprocess.run([self.sema_bin, *_NO_RC, "-readonly", "-bail", str(db_file)], input=script, text=True,
                                capture_output=True, timeout=self.timeout, env=self.env, cwd=tmp, check=False)
+            self.seconds = shell_seconds(p.stdout)
             rows = _json_rows(out)
             types = [r[1] for r in _json_rows(desc)]
             numeric = [i for i, t in enumerate(types) if t.split("(")[0] in _NUMERIC_AS_TEXT]

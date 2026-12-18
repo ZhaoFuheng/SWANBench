@@ -1,0 +1,1 @@
+WITH race_data AS (SELECT *, CAST(races.year AS TEXT) || ' ' || races.name AS race FROM races) SELECT DISTINCT race_data.name, s'What is the English Wikipedia URL of this Formula 1 race? {race_data.race} Answer with the value only, without any other words.' AS url FROM race_data WHERE race_data.year = 2017

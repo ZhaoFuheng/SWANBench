@@ -25,6 +25,7 @@ stdout carries one JSON object: {"columns", "rows", "llm_calls", "input_tokens",
 import json
 import math
 import sys
+import time
 
 import sqlglot
 from sqlglot import exp
@@ -156,13 +157,15 @@ def main() -> None:
     real_stdout = sys.stdout
     sys.stdout = sys.stderr  # ThalamusDB prints progress tables; keep stdout for the JSON result
 
-    runner = Runner(db_path, config_path, dop)
+    runner = Runner(db_path, config_path, dop)  # the database open and the engine built: the query starts here
+    start = time.perf_counter()
     df = runner.run(sql)
     out = {"llm_calls": runner.calls, "input_tokens": runner.in_tok, "output_tokens": runner.out_tok,
            "rows_per_filter": runner.rows_per_filter, "predicates": runner.predicates}
     if df is not None:
         out["columns"] = [str(c) for c in df.columns]
         out["rows"] = [[_py(v) for v in row] for row in df.itertuples(index=False, name=None)]
+    out["seconds"] = time.perf_counter() - start
     json.dump(out, real_stdout, default=str)
     real_stdout.write("\n")
 

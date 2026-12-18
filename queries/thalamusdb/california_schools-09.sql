@@ -1,0 +1,1 @@
+WITH s AS (SELECT *, School || ', ' || Street || ', ' || State || ' ' || Zip AS school_address FROM schools) SELECT COUNT(DISTINCT SUBSTRING(T1.CDSCode, 1, 14)) FROM frpm AS T1 INNER JOIN s ON T1.CDSCode = s.CDSCode WHERE T1.Free_Meal_Count__K_12_ > 500 AND T1.FRPM_Count__K_12_ < 700 AND NLFILTER(s.school_address, 'Is the school located in Los Angeles County, California?')

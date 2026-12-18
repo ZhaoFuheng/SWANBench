@@ -1,0 +1,1 @@
+SELECT DISTINCT s'What is the three-letter short name of this football team? {Team.team_long_name} Answer with the value only, without any other words.' AS team_short_name FROM Team WHERE Team.team_long_name = 'Queens Park Rangers'

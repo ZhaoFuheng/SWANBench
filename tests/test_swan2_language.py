@@ -7,7 +7,8 @@ import sqlite3
 import pytest
 
 from swan_bench.aisql import ai_calls, lint, parse
-from swan_bench.lotus_exec import LotusExecutor
+from swan_bench.compile_program import to_program
+from swan_bench.program import Database, load_program
 from swan_bench.shadow import ShadowModel, classify_answer, complete_answer, filter_answer
 from swan_bench.translate_blendsql import to_blendsql
 
@@ -49,20 +50,37 @@ class FakeOps:
     def __init__(self):
         self.seen = []
 
-    def filter(self, call, values):
-        self.seen.append((call.question, len(values)))
-        return [filter_answer(call.question, v) for v in values]
+    def filter(self, question, name, values):
+        self.seen.append((question, len(values)))
+        return [filter_answer(question, v) for v in values]
 
-    def complete(self, call, values):
-        self.seen.append((call.question, len(values)))
-        return [complete_answer(call.question, call.suffix, v) for v in values]
+    def complete(self, question, name, suffix, values):
+        self.seen.append((question, len(values)))
+        return [complete_answer(question, suffix, v) for v in values]
 
-    def classify(self, call, values, labels):
-        self.seen.append((call.question, len(values)))
-        return [classify_answer(call.question, v, labels) for v in values]
+    def classify(self, question, name, labels, values):
+        self.seen.append((question, len(values)))
+        return [classify_answer(question, v, labels) for v in values]
 
-    def agg(self, call, values):
+    def agg(self, instruction, name, values):
         return f"n={len(values)}"
+
+
+class LotusExecutor:
+    """An AISQL query written out as its LOTUS program (what `swan-bench translate` checks in), then run."""
+
+    def __init__(self, db, ops):
+        self.db, self.ops = db, ops
+
+    def run(self, query):
+        database = Database(self.db, self.ops)
+        try:
+            return load_program(to_program(query, self.db))(database)
+        finally:
+            database.close()
+
+    def close(self):
+        pass
 
 
 @pytest.fixture

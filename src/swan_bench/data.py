@@ -28,13 +28,23 @@ def load_questions(db: str | None = None) -> list[Question]:
     return questions
 
 
+#: the systems whose query for a question is a program, not a SQL statement
+_PROGRAMS = ("lotus", "palimpzest")
+
+
 def query_path(kind: str, qid: str) -> Path:
-    """`queries/<kind>/<qid>.sql`: kind is "aisql" (the query every system runs) or "oracle"."""
-    return paths.QUERIES / kind / f"{qid}.sql"
+    """`queries/<kind>/<qid>.sql` (`.py` for a LOTUS or Palimpzest program): kind is a system's name ("aisql",
+    "blendsql", "plop", "sema", "thalamusdb", "lotus", "palimpzest") or "oracle"."""
+    return paths.QUERIES / kind / f"{qid}{'.py' if kind in _PROGRAMS else '.sql'}"
+
+
+def has_query(kind: str, qid: str) -> bool:
+    """False when the system's dialect cannot express the question: it has no file for it."""
+    return query_path(kind, qid).is_file()
 
 
 def load_query(kind: str, qid: str) -> str:
-    """Question `qid`'s AISQL query (`kind="aisql"`, run by every system) or its oracle query."""
+    """Question `qid`'s query as system `kind` runs it, or its oracle query."""
     return query_path(kind, qid).read_text()
 
 

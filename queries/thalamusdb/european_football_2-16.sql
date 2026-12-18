@@ -1,0 +1,1 @@
+SELECT DISTINCT Team.team_long_name FROM Team WHERE NLFILTER(Team.team_long_name, 'Does the three-letter short name of this football team start with the letter L?') AND Team.team_api_id IN (SELECT ta.team_api_id FROM Team_Attributes AS ta WHERE SUBSTRING(ta.date, 1, 4) = '2015' AND ta.chanceCreationPassingClass = 'Risky')

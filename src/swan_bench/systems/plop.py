@@ -1,5 +1,5 @@
-"""PLOP (Morrila): runs the question's AISQL query translated into its dialect (`translate_plop.py`) on the
-authors' DuckDB fork, in its DP cost-model mode.
+"""PLOP (Morrila): runs the question's query in its `semantic()` dialect (`queries/plop/`) on the authors'
+DuckDB fork, in its DP cost-model mode.
 
 The fork is public (github.com/DMoRanSky/Morrila); this adapter needs its shell (`--plop-bin` / `SWAN_PLOP_BIN`),
 built with the endpoint/model/answer-text edits in SWAN-AISQL's `aisql-bench/plop_fork.patch` (see `PLOP_FORK.md`). The fork cannot open the
@@ -14,8 +14,7 @@ import tempfile
 from pathlib import Path
 
 from .. import paths
-from ..translate_plop import to_plop
-from .aisql import _NUMERIC_AS_TEXT, _json_rows, _numeric, ensure_duckdb
+from .aisql import _NO_RC, _NUMERIC_AS_TEXT, _json_rows, _numeric, ensure_duckdb, shell_seconds
 
 
 
@@ -31,11 +30,12 @@ def ensure_parquet(db: str, duckdb_bin: str) -> Path:
         return out
     db_file = ensure_duckdb(db, duckdb_bin)
     out.mkdir(parents=True, exist_ok=True)
-    tables = subprocess.run([duckdb_bin, "-readonly", "-csv", "-noheader", str(db_file)],
+    tables = subprocess.run([duckdb_bin, *_NO_RC, "-readonly", "-csv", "-noheader", str(db_file)],
                             input="SELECT table_name FROM information_schema.tables WHERE table_schema = 'main';",
                             text=True, capture_output=True, check=True).stdout.split()
     script = "\n".join(f"COPY (SELECT * FROM {_quote(t)}) TO '{out / (t + '.parquet')}' (FORMAT PARQUET);" for t in tables)
-    subprocess.run([duckdb_bin, "-readonly", "-bail", str(db_file)], input=script, text=True, capture_output=True, check=True)
+    subprocess.run([duckdb_bin, *_NO_RC, "-readonly", "-bail", str(db_file)], input=script, text=True, capture_output=True,
+                   check=True)
     marker.write_text("\n".join(tables) + "\n")
     return out
 
@@ -59,17 +59,23 @@ class PLOPSystem:
                     "LLM_API_URL": endpoint.rstrip("/") + "/v1/responses", "API_KEY": api_key or "sk-test",
                     "LLM_MODEL": model, "NUM_LLM_WORKERS": str(concurrency)}
 
+    def prepare(self, question, query: str) -> None:
+        ensure_parquet(question.db, self.duckdb_bin)
+
     def execute(self, question, query: str) -> list[tuple]:
         parquet = ensure_parquet(question.db, self.duckdb_bin)
         views = "\n".join(f"CREATE VIEW {_quote(p.stem)} AS SELECT * FROM read_parquet('{p}');"
                           for p in sorted(parquet.glob("*.parquet")))
-        sql = to_plop(query.strip().rstrip(";"))
+        sql = query.strip().rstrip(";")
         with tempfile.TemporaryDirectory() as tmp:
             out, desc = Path(tmp) / "out.json", Path(tmp) / "describe.json"
-            # DESCRIBE binds the query without running it: the column types tell which numbers arrive as text
-            script = f"{views}\n.mode json\n.once {desc}\nDESCRIBE {sql};\n.once {out}\n{sql};\n"
-            p = subprocess.run([self.plop_bin, "-bail"], input=script, text=True, capture_output=True,
+            # DESCRIBE binds the query without running it: the column types tell which numbers arrive as text.
+            # The shell's timer is on for the query statement alone: the latency is the query's
+            script = (f"{views}\n.mode json\n.once {desc}\nDESCRIBE {sql};\n"
+                      f".timer on\n.once {out}\n{sql};\n.timer off\n")
+            p = subprocess.run([self.plop_bin, *_NO_RC, "-bail"], input=script, text=True, capture_output=True,
                                timeout=self.timeout, env=self.env, cwd=tmp, check=False)  # exit code handled below
+            self.seconds = shell_seconds(p.stdout)
             rows = _json_rows(out)
             types = [r[1] for r in _json_rows(desc)]
             numeric = [i for i, t in enumerate(types) if t.split("(")[0] in _NUMERIC_AS_TEXT]

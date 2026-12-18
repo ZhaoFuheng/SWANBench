@@ -9,6 +9,7 @@ version always matches. Every query runs in a fresh CLI process with JSON output
 import csv
 import json
 import os
+import re
 import sqlite3
 import subprocess
 import tempfile
@@ -40,7 +41,8 @@ def duckdb_path(db: str) -> Path:
 #: DuckDB 2.0's shell turns on an "agent mode" (output truncated to 1,000 rows / 10,000 bytes) when the environment
 #: carries an AI coding agent's marker (AI_AGENT, AGENT, ...) and stdout is a pipe: every CLI we spawn pins it off.
 _NO_AGENT_ENV = {**os.environ, "DUCKDB_AGENT_MODE": "0"}
-#: the conversion runs without ~/.duckdbrc, whose statements a shell runs before anything it is given
+#: every shell runs without ~/.duckdbrc. A shell runs that file's statements before anything it is given: they
+#: could change a setting of the run, or turn the timer on for the statements that come before the query
 _NO_RC = ("-init", os.devnull)
 
 def ensure_duckdb(db: str, duckdb_bin: str, force: bool = False, target: Path | None = None) -> Path:
@@ -115,6 +117,18 @@ def _json_rows(path: Path) -> list[tuple]:
     return [tuple(v for _, v in pairs) for pairs in json.loads(text, object_pairs_hook=list)]
 
 
+_RUN_TIME = re.compile(r"^Run Time \(s\): real ([0-9.]+)", re.MULTILINE)
+
+
+def shell_seconds(stdout: str) -> float | None:
+    """The shell's own timing of the query statement: executing it and writing its result. A script turns the
+    timer on just before the query and off right after it, so the query's timing is the last one the shell
+    printed. An earlier one is not the query's: a shell whose timer was on from the start has timed the settings
+    and the DESCRIBE as well."""
+    found = _RUN_TIME.findall(stdout or "")
+    return float(found[-1]) if found else None
+
+
 class AISQLSystem:
     name = "aisql"
 
@@ -142,21 +156,27 @@ class AISQLSystem:
             lines.append(f"SET ai_typesafe_endpoint = '{self.endpoint}';")
         return "\n".join(lines)
 
+    def prepare(self, question, query: str) -> None:
+        ensure_duckdb(question.db, self.duckdb_bin)
+
     def execute(self, question, query: str) -> list[tuple]:
         db_file = ensure_duckdb(question.db, self.duckdb_bin)
         with tempfile.TemporaryDirectory() as tmp:
             out, usage, desc = Path(tmp) / "out.json", Path(tmp) / "usage.json", Path(tmp) / "describe.json"
             sql = query.strip().rstrip(";")
-            # DESCRIBE only binds the query (no AI call); it gives the column types for _NUMERIC_AS_TEXT
-            script = (f"{self._preamble()}\n.mode json\n.once {desc}\nDESCRIBE {sql};\n.once {out}\n{sql};\n"
+            # DESCRIBE only binds the query (no AI call); it gives the column types for _NUMERIC_AS_TEXT.
+            # The shell's timer is on for the query statement alone: the latency is the query's
+            script = (f"{self._preamble()}\n.mode json\n.once {desc}\nDESCRIBE {sql};\n"
+                      f".timer on\n.once {out}\n{sql};\n.timer off\n"
                       f".once {usage}\n"
                       "SELECT sum(llm_calls)::BIGINT AS llm_calls, "
                       "sum(cache_hits)::BIGINT AS cache_hits, sum(failed_calls)::BIGINT AS failed_calls, "
                       "sum(total_tokens)::BIGINT AS total_tokens, sum(cost_usd) AS cost_usd FROM ai_usage();\n")
             # DuckDB 2.0's shell turns on an "agent mode" (output truncated to 1,000 rows / 10,000 bytes) when the
             # environment carries an AI coding agent's marker and stdout is a pipe: pin it off
-            p = subprocess.run([self.duckdb_bin, "-readonly", "-bail", str(db_file)], input=script, text=True,
+            p = subprocess.run([self.duckdb_bin, *_NO_RC, "-readonly", "-bail", str(db_file)], input=script, text=True,
                                capture_output=True, timeout=self.timeout, env=_NO_AGENT_ENV)
+            self.seconds = shell_seconds(p.stdout)
             rows = _json_rows(out)
             types = [r[1] for r in _json_rows(desc)]
             numeric = [i for i, t in enumerate(types) if t.split("(")[0] in _NUMERIC_AS_TEXT]

@@ -19,6 +19,7 @@ class _Silent:
     """A system that returns no rows; `stop_at` makes its n-th question end the way Ctrl-C would."""
 
     name = "silent"
+    queries = "aisql"  # the folder its queries are read from
     stop_at = None
 
     def __init__(self, model, endpoint, **options):
@@ -180,6 +181,18 @@ def test_a_failed_request_is_an_error_even_when_another_row_got_the_same_text_an
     assert all((r["requests"], r["errors"], r["unanswered"]) == (2, 1, 0) for r in records)
     assert all("1 model request(s) failed" in r["error"] and r["quality"] == 0.0 for r in records)
     assert report["overall"]["failed"] == 2 and report["overall"]["unanswered"] == 0
+
+
+def test_a_total_cost_is_not_known_when_a_question_has_none():
+    """The meter gives no cost for a question one of whose answers it could not price. Its database's total and
+    the overall total are then not known either: the sum of the other questions would be too low a cost."""
+    def record(cost):
+        return {"match": True, "quality": 1.0, "error": None, "requests": 2, "seconds": 1.0, "cost_usd": cost}
+
+    assert harness.summarize([record(0.25), record(0.5)])["cost_usd"] == 0.75
+    partly = harness.summarize([record(0.25), record(None)])
+    assert partly["cost_usd"] is None and partly["requests"] == 4 and partly["quality"] == 1.0
+    assert harness.usd(None) == "n/a" and harness.usd(0.12345) == "0.1235"
 
 
 def test_configurations_are_compared_on_what_a_file_holds():

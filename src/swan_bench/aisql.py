@@ -1,8 +1,8 @@
 """The SWAN 2.0 query language: DuckDB SQL with AI functions in one fixed prompt form.
 
-Every question has one AISQL query (`queries/aisql/<qid>.sql`). SWAN-AISQL runs it as written; the BlendSQL
-and LOTUS translators (`translate_blendsql.py`, `systems/lotus.py`) derive their programs from it. For those
-translations to be mechanical, each AI call has one of these forms:
+Every question has one AISQL query (`queries/aisql/<qid>.sql`). SWAN-AISQL runs it as written; the other
+systems' queries are written from it (`translate.py`: `translate_blendsql.py`, `compile_program.py`, ...) and
+checked in under `queries/<system>/`. For those translations to be mechanical, each AI call has one of these forms:
 
     ai_filter('Context:\n[<name>]: «' || <alias>.<name> || '»\n\n\nClaim: <question> <name>')
     ai_complete('<question> <name>: ' || <alias>.<name> [|| ' <suffix>'])
@@ -94,7 +94,7 @@ def _prompt(call: AICall, arg: exp.Expression) -> None:
     if not isinstance(parts[1], exp.Column):
         raise AISQLFormError(f"{call.fn}: the context must be one column (build a composite key in a CTE)")
     head, column = parts[0].this, parts[1]
-    name = column.meta.get("swan_name", column.name)  # an interpreter may rename the column; see lotus_exec
+    name = column.meta.get("swan_name", column.name)  # the program compiler renames the column; see compile_program
     if not head.endswith(f" {name}: "):
         raise AISQLFormError(f"{call.fn}: the literal must end with ' {name}: ' (the context column's name)")
     call.question, call.name, call.context = head[: -len(f" {name}: ")], name, column

@@ -1,0 +1,1 @@
+SELECT DISTINCT SEMANTIC_STRING('What is the race of this superhero? superhero_name: ' || T1.superhero_name || ' Answer with exactly one of the following labels, verbatim: ' || ARRAY_TO_STRING((SELECT LIST(DISTINCT race ORDER BY race) FROM race), ', ')) FROM superhero AS T1 WHERE T1.superhero_name = 'Copycat'

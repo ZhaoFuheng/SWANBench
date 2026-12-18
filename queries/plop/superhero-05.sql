@@ -1,0 +1,1 @@
+SELECT DISTINCT SEMANTIC_STRING('What is the skin colour of this superhero? superhero_name: ' || T1.superhero_name || ' Answer with exactly one of the following labels, verbatim: ' || ARRAY_TO_STRING((SELECT LIST(DISTINCT colour ORDER BY colour) FROM colour), ', ')) FROM superhero AS T1 WHERE T1.superhero_name = 'Apocalypse'

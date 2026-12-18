@@ -1,6 +1,6 @@
 """ThalamusDB (itrummer/thalamusdb, PyPI `thalamusdb`): SQL with `NLfilter` / `NLjoin` predicates over
-DuckDB, processed approximately until its error bound is met. Runs the question's AISQL query translated
-into that dialect (`translate_thalamusdb.py`), with the stop conditions lifted so the result is exact.
+DuckDB, processed approximately until its error bound is met. Runs the question's query in that dialect
+(`queries/thalamusdb/`), with the stop conditions lifted so the result is exact.
 
 ThalamusDB pins its dependencies (sqlglot 27 among them) and cannot share the benchmark's environment, so
 it runs in its own interpreter (`scripts/setup_thalamusdb.sh` creates `.venv-thalamusdb`; `--thalamusdb-python`
@@ -21,7 +21,6 @@ import tempfile
 from pathlib import Path
 
 from .. import paths
-from ..translate_thalamusdb import to_thalamusdb
 from .plop import ensure_parquet
 
 RUNNER = Path(__file__).resolve().parent.parent / "thalamusdb_runner.py"
@@ -77,15 +76,20 @@ class ThalamusDBSystem:
                                                         "kwargs": {"filter": call, "join": call}}]}, indent=1))
         self._usage: dict = {}
 
+    def prepare(self, question, query: str) -> None:
+        self._usage = {}  # a failed question must not report the previous question's counters
+        ensure_thalamus_db(question.db, self.python, self.duckdb_bin)
+
     def execute(self, question, query: str) -> list[tuple]:
-        self._usage = {}  # an unsupported or failed question must not report the previous question's counters
-        sql = to_thalamusdb(query.strip().rstrip(";"))  # raises Unsupported for what ThalamusDB cannot express
+        self._usage = {}
+        sql = query.strip().rstrip(";")
         db_file = ensure_thalamus_db(question.db, self.python, self.duckdb_bin)
         p = subprocess.run([self.python, str(RUNNER), str(db_file), str(self.config), str(self.concurrency)],
                            input=sql, text=True, capture_output=True, timeout=self.timeout, check=False)
         if p.returncode != 0:
             raise RuntimeError(p.stderr.strip()[-1000:] or f"thalamusdb exited with {p.returncode}")
         out = json.loads(p.stdout)
+        self.seconds = out.get("seconds")  # the runner's own clock: its interpreter and engine start are not the query
         self._usage = {"engine_llm_calls": out["llm_calls"],
                        "engine_total_tokens": out["input_tokens"] + out["output_tokens"]}
         return [tuple(r) for r in out["rows"]]

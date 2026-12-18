@@ -1,0 +1,1 @@
+SELECT DISTINCT T1.superhero_name FROM superhero AS T1 WHERE NLFILTER(T1.superhero_name, 'Does this superhero have the superpower Death Touch?') LIMIT 3

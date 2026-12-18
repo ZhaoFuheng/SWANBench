@@ -8,9 +8,12 @@ SWAN-AISQL cache proxy replays on a cache hit). Both OpenAI envelopes count: a c
 writes and warm reads). A Responses `usage` (input_tokens, output_tokens, input_tokens_details.cached_tokens,
 output_tokens_details.reasoning_tokens) is folded into the chat-completion counters, so a system's totals
 do not depend on which envelope it chose. A streamed response carries no cost header: its cost is
-priced from the token usage in its last chunk with `PRICES`, which are litellm's prices. A TypeSafe System One
+priced from the token usage in its last chunk with `PRICES`, the provider's list prices, which are also the
+ones behind the header: input, cached input, cache-write and output tokens each have their own. A TypeSafe System One
 call (`/systemone`, which SWAN-AISQL sends for `ai_filter` / `ai_classify` under `SET ai_typesafe`) counts as a
 request too: its `usage` has the Responses shape and it carries no cost header, so it is priced with `PRICES`.
+An answer that can be priced neither way (no cost header, and no usage in its body or no listed price for its
+model) has a cost nobody knows: the counters then give `cost_usd` as None, never a sum that leaves it out.
 The runner reads and resets the counters around each query. `errors` counts every failed attempt, including one
 the system then retried successfully; `unanswered` counts the request bodies no attempt of which succeeded, which
 certainly got no answer. That is a lower bound: when two calls send the same body, one that failed for good cannot
@@ -34,9 +37,10 @@ COST_HEADER = "x-litellm-response-cost"
 _DROP_REQUEST_HEADERS = {"host", "content-length", "connection", "accept-encoding"}
 _KEEP_RESPONSE_HEADERS = ("Content-Type", COST_HEADER)
 
-#: USD per token: (input, cached input, output), as in litellm's model cost map. jev-latest is TypeSafe's System
-#: One model: input tokens only, at the price the SWAN-AISQL cache proxy books for a recorded call
-PRICES = {"gpt-5.6-luna": (2e-07, 2e-08, 1.2e-06), "jev-latest": (4.2e-08, 4.2e-08, 0.0)}
+#: USD per token: (input, cached input, cache write, output), the provider's list prices, as in litellm's model
+#: cost map. jev-latest is TypeSafe's System One model: input tokens only, at the price the SWAN-AISQL cache proxy
+#: books for a recorded call
+PRICES = {"gpt-5.6-luna": (2e-07, 2e-08, 2.5e-07, 1.2e-06), "jev-latest": (4.2e-08, 4.2e-08, 4.2e-08, 0.0)}
 
 COUNTERS = ("requests", "errors", "prompt_tokens", "completion_tokens", "reasoning_tokens", "cost_usd")
 
@@ -96,6 +100,25 @@ def _stub_completion(body: dict, responder=None) -> dict:
     }
 
 
+def sse_data(text: str):
+    """The data of each event of a server-sent event stream, in order. A line is a field (`data:`, `event:`,
+    `id:`, `retry:`) or, when it begins with a colon, a comment; an event ends at a blank line, and its `data:`
+    lines are one value, joined by newlines. Every event is read, whatever the stream begins with: a keep-alive
+    comment or an `id:` before the first `data:` is as valid a start as the `data:` itself. Lines end as the
+    format says (CR LF, LF or CR) and nowhere else, so a line separator inside a JSON string breaks nothing."""
+    data: list[str] = []
+    for line in text.replace("\r\n", "\n").replace("\r", "\n").split("\n"):
+        line = line.strip(" \t")
+        if not line:
+            if data:
+                yield data
+                data = []
+        elif line.startswith("data:"):
+            data.append(line[5:].strip(" \t"))
+    if data:
+        yield data
+
+
 def _as_stream(completion: dict) -> bytes:
     """A completion as server-sent events, for clients that ask for a stream (BlendSQL)."""
     base = {k: completion[k] for k in ("id", "created", "model")} | {"object": "chat.completion.chunk"}
@@ -123,6 +146,7 @@ class Meter:
         self._in_flight = 0  # requests received and not yet recorded
         self._counts = dict.fromkeys(COUNTERS, 0)
         self._answered, self._failed = set(), set()  # digests of the request bodies that got / were refused an answer
+        self._unpriced = 0  # answers with no cost header and no usage (or model) the price list covers
         self._server = _Server(("127.0.0.1", 0), self._handler())
         self._thread = threading.Thread(target=self._server.serve_forever, daemon=True)
 
@@ -154,14 +178,25 @@ class Meter:
             self._wait_drained()
             self._counts = dict.fromkeys(COUNTERS, 0)
             self._answered, self._failed = set(), set()
+            self._unpriced = 0
 
     def snapshot(self) -> dict:
+        """The counters since the last reset. `cost_usd` is None when an answer among them could not be priced
+        (`unpriced` says how many): the sum of the others would be a cost that is too low."""
         with self._lock:
             self._wait_drained()
             counts = dict(self._counts)
             counts["unanswered"] = len(self._failed - self._answered)
-        counts["cost_usd"] = round(counts["cost_usd"], 6)
+            unpriced = self._unpriced
+        counts["cost_usd"] = None if unpriced else round(counts["cost_usd"], 6)
         return counts
+
+    @property
+    def unpriced(self) -> int:
+        """The answers since the last reset whose cost is not known: no cost header came with them, and their
+        body has no usage or their model no listed price."""
+        with self._lock:
+            return self._unpriced
 
     def upstream_misses(self) -> int | None:
         """Cache misses so far at the upstream, when it is the SWAN-AISQL cache proxy (else None)."""
@@ -183,7 +218,8 @@ class Meter:
         out_det = usage.get("output_tokens_details") or {}
         return {"prompt_tokens": usage.get("input_tokens") or 0, "completion_tokens": usage.get("output_tokens") or 0,
                 "total_tokens": usage.get("total_tokens") or 0,
-                "prompt_tokens_details": {"cached_tokens": in_det.get("cached_tokens") or 0},
+                "prompt_tokens_details": {"cached_tokens": in_det.get("cached_tokens") or 0,
+                                          "cache_write_tokens": in_det.get("cache_write_tokens") or 0},
                 "completion_tokens_details": {"reasoning_tokens": out_det.get("reasoning_tokens") or 0}}
 
     @staticmethod
@@ -200,39 +236,53 @@ class Meter:
     @classmethod
     def usage_of(cls, body: bytes) -> dict:
         """The `usage` of a chat completion or Responses call, plain or streamed (server-sent events; usage in
-        the last chunk or the response.completed event), in chat-completion terms."""
-        text = body.decode("utf-8", "replace").lstrip()
-        if text.startswith("data:") or text.startswith("event:"):
-            usage = {}
-            for line in text.splitlines():
-                line = line.strip()
-                if line.startswith("data:") and line[5:].strip() not in ("", "[DONE]"):
-                    try:
-                        usage = cls._usage_in(json.loads(line[5:])) or usage
-                    except ValueError:
-                        pass
-            return cls.normalize_usage(usage)
-        try:
-            return cls.normalize_usage(cls._usage_in(json.loads(text)))
-        except ValueError:
-            return {}
+        the last chunk or the response.completed event), in chat-completion terms; {} when the body has none."""
+        text = body.decode("utf-8", "replace").lstrip("\ufeff \t\r\n")
+        if text.startswith("{"):
+            try:
+                return cls.normalize_usage(cls._usage_in(json.loads(text)))
+            except ValueError:
+                return {}
+        usage = {}
+        for lines in sse_data(text):
+            # one JSON value per event; a stream that puts an event on each line without the blank line between
+            # them is read line by line
+            for piece in (["\n".join(lines)] if len(lines) == 1 else ["\n".join(lines)] + lines):
+                if '"usage"' not in piece:
+                    continue
+                try:
+                    usage = cls._usage_in(json.loads(piece)) or usage
+                except ValueError:
+                    pass
+        return cls.normalize_usage(usage)
 
     @staticmethod
-    def price(model: str, usage: dict) -> float:
+    def price(model: str, usage: dict) -> float | None:
+        """USD of one answer's `usage` at the list prices of `model`; None when it cannot be priced: the usage
+        has no count of prompt tokens (an answer that carried no usage), or the model no listed price. A usage
+        of no tokens costs nothing at any price (the answers the meter gives itself, with no upstream)."""
+        if usage.get("prompt_tokens") is None:
+            return None
+        if not usage["prompt_tokens"] and not usage.get("completion_tokens"):
+            return 0.0
         prices = PRICES.get(model.split("/")[-1])
         if not prices:
-            return 0.0
-        cached = (usage.get("prompt_tokens_details") or {}).get("cached_tokens") or 0
-        prompt = usage.get("prompt_tokens") or 0
-        return ((prompt - cached) * prices[0] + cached * prices[1]
-                + (usage.get("completion_tokens") or 0) * prices[2])
+            return None
+        details = usage.get("prompt_tokens_details") or {}
+        cached, written = details.get("cached_tokens") or 0, details.get("cache_write_tokens") or 0
+        prompt = usage.get("prompt_tokens") or 0   # cached and cache-write tokens are part of it
+        return ((prompt - cached - written) * prices[0] + cached * prices[1] + written * prices[2]
+                + (usage.get("completion_tokens") or 0) * prices[3])
 
     def _record(self, status: int, body: bytes, headers: dict, model: str, request: bytes = b"") -> None:
         usage = self.usage_of(body)
         details = usage.get("completion_tokens_details") or {}
-        cost = headers.get(COST_HEADER)
-        if not cost and 200 <= status < 300:
-            cost = self.price(model, usage)
+        cost = None
+        if 200 <= status < 300:
+            try:
+                cost = float(headers[COST_HEADER]) if headers.get(COST_HEADER) else self.price(model, usage)
+            except ValueError:
+                pass  # a cost header that is no number: not known
         digest = hashlib.sha256(request).digest()[:16]
         with self._lock:
             self._counts["requests"] += 1
@@ -244,10 +294,10 @@ class Meter:
             self._counts["prompt_tokens"] += usage.get("prompt_tokens") or 0
             self._counts["completion_tokens"] += usage.get("completion_tokens") or 0
             self._counts["reasoning_tokens"] += details.get("reasoning_tokens") or 0
-            try:
-                self._counts["cost_usd"] += float(cost) if cost else 0.0
-            except ValueError:
-                pass
+            if cost is None:
+                self._unpriced += 1
+            else:
+                self._counts["cost_usd"] += cost
 
     def _handler(self):
         meter = self

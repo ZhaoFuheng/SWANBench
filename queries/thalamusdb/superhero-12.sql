@@ -1,0 +1,1 @@
+SELECT COUNT(DISTINCT T1.superhero_name) FROM superhero AS T1 WHERE NLFILTER(T1.superhero_name, 'Is the alignment of this superhero Good?') AND NLFILTER(T1.superhero_name, 'Is this superhero published by Marvel Comics?') AND NLFILTER(T1.superhero_name, 'Does this superhero have blue eyes?') AND NLFILTER(T1.superhero_name, 'Does this superhero have the superpower Flight?')

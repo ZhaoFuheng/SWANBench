@@ -1,0 +1,1 @@
+SELECT DISTINCT Player.player_name FROM Player WHERE Player.weight = 190 AND NLFILTER(Player.player_name, 'Is this football player at least 185 cm tall?') AND NLFILTER(Player.player_name, 'Was this football player born before 1985?') AND NLFILTER(Player.player_name, 'Was this football player born in October?')

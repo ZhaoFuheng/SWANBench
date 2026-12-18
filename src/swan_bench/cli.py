@@ -83,6 +83,17 @@ def _cmd_lint(args) -> None:
     raise SystemExit(1 if bad else 0)
 
 
+def _cmd_translate(args) -> None:
+    from .translate import TRANSLATED, write
+
+    changed = write(args.system or TRANSLATED, check=args.check)
+    for system, files in changed.items():
+        for f in files:
+            print(("differs: " if args.check else "wrote: ") + f)
+        print(f"{system}: {len(files)} file(s) " + ("differ from what the translator writes" if args.check else "written"))
+    raise SystemExit(1 if args.check and any(changed.values()) else 0)
+
+
 def _cmd_check(args) -> None:
     from .data import load_questions
     from .equivalence import check
@@ -124,12 +135,13 @@ def _cmd_report(args) -> None:
           f"{'tokens':>11} {'cost $':>8} {'seconds':>9}")
     for system, tag, db, s in rows:
         tokens = (s["prompt_tokens"] or 0) + (s["completion_tokens"] or 0)
+        cost = f"{s['cost_usd']:8.2f}" if s["cost_usd"] is not None else f"{'-':>8}"  # not known: never shown as 0
         qual = f"{s['quality']:.3f}" if s.get("quality") is not None else "-"
         if s.get("unsupported"):  # macro over all questions, then over the ones the system's dialect expresses
             qual += f" ({s['quality_supported']:.3f}/{s['total'] - s['unsupported']}q)"
         print(f"{system:9} {tag:18} {db:20} {qual:>7} {s['correct']:>3}/{s['total']:<4} {s.get('failed') or 0:6} "
               f"{s['requests'] or 0:8} {s['fresh_calls'] if s['fresh_calls'] is not None else '-':>7} "
-              f"{tokens:11} {s['cost_usd'] or 0:8.2f} {s['seconds'] or 0:9.0f}")
+              f"{tokens:11} {cost} {s['seconds'] or 0:9.0f}")
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -182,6 +194,11 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--db", choices=paths.DATABASES)
     p.add_argument("--qid", action="append")
     p.set_defaults(func=_cmd_lint)
+
+    p = sub.add_parser("translate", help="write each system's queries (queries/<system>/) from the AISQL queries")
+    p.add_argument("--system", action="append", choices=["blendsql", "plop", "sema", "thalamusdb", "lotus", "palimpzest"])
+    p.add_argument("--check", action="store_true", help="write nothing; fail if a file differs from its translation")
+    p.set_defaults(func=_cmd_translate)
 
     p = sub.add_parser("check", help="run every system on the shadow model; their results must be identical")
     p.add_argument("--db", action="append", choices=paths.DATABASES)

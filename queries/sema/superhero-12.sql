@@ -1,0 +1,1 @@
+SELECT COUNT(DISTINCT T1.superhero_name) FROM superhero AS T1 WHERE s'Is the alignment of this superhero Good? {T1.superhero_name}' AND s'Is this superhero published by Marvel Comics? {T1.superhero_name}' AND s'Does this superhero have blue eyes? {T1.superhero_name}' AND s'Does this superhero have the superpower Flight? {T1.superhero_name}'

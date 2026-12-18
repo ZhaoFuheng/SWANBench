@@ -10,7 +10,7 @@ requires-python = ">=3.10"
 dependencies = ["sqlglot>=30"]
 
 [project.optional-dependencies]
-blendsql = ["blendsql>=0.1.27"]
+blendsql = ["blendsql>=0.1.30"]
 lotus = [
     "lotus-ai>=1.2.4",
     "pandas",

@@ -4,7 +4,7 @@
     python palimpzest_ops_server.py MODEL ENDPOINT DOP [--optimizer pareto|none] [--policy MaxQuality|MinCost]
 
 One JSON request per stdin line, one JSON response per stdout line. A request is one semantic operator over
-one context column, the unit `lotus_exec.py` hands to a system (the AISQL query's written order decides when
+one context column, the unit a program (`program.py`) hands to a system (the AISQL query's written order decides when
 each runs):
 
   {"op": "filter",   "name": <column>, "question": <text>, "values": [...]}            -> {"answers": [bool, ...]}
@@ -72,6 +72,8 @@ def main() -> None:
         got = {int(r["swan_i"]): (None if r["answer"] is None else str(r["answer"]).strip()) for _, r in out.iterrows()} if len(out) else {}
         return {"answers": [got.get(i) for i in range(len(values))]}
 
+    real_stdout.write(json.dumps({"ready": True}) + "\n")  # Palimpzest is imported: requests are answered from here
+    real_stdout.flush()
     for line in sys.stdin:
         line = line.strip()
         if not line:
