@@ -20,7 +20,7 @@ import tempfile
 from pathlib import Path
 
 from .. import paths
-from .aisql import _NUMERIC_AS_TEXT, _json_rows, _numeric, ensure_duckdb, shell_seconds
+from .aisql import _NO_RC, _NUMERIC_AS_TEXT, _json_rows, _numeric, ensure_duckdb, shell_seconds
 
 
 def sema_duckdb_path(db: str) -> Path:
@@ -59,7 +59,7 @@ class SemaSystem:
             # types tell which numbers arrive as text. The shell's timer is on for the query statement alone
             script = (f"{settings}.mode json\n.once {desc}\nDESCRIBE {sql};\n"
                       f".timer on\n.once {out}\n{sql};\n.timer off\n")
-            p = subprocess.run([self.sema_bin, "-init", os.devnull, "-readonly", "-bail", str(db_file)], input=script, text=True,
+            p = subprocess.run([self.sema_bin, *_NO_RC, "-readonly", "-bail", str(db_file)], input=script, text=True,
                                capture_output=True, timeout=self.timeout, env=self.env, cwd=tmp, check=False)
             self.seconds = shell_seconds(p.stdout)
             rows = _json_rows(out)

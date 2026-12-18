@@ -168,7 +168,8 @@ Besides quality, every run records per question the LLM calls, tokens, cost and 
 question's query, with its database open and its client built, and stops at its last row. Latency is reported
 from fresh runs, or from replays with the proxy's latency replay on, which reproduce the recorded response
 times; a replay without it (the quick-start runs through the cache) times the system's own work only. The
-published results are replays with it on, each system alone on one machine with no provider reachable.
+published results are replays with it on, on one machine with no provider reachable. Several systems replayed
+at the same time; a system's latency is then within a percent of what it is when it replays alone.
 The headline is the mean quality. `swan-bench rescore` recomputes it from a run's stored answers. A question a
 system's dialect cannot express (ThalamusDB: anything but a WHERE-clause
 `ai_filter`) scores 0 and is counted as unsupported; `scores.json` and `swan-bench report` also give the

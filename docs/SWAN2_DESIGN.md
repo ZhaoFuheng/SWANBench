@@ -92,10 +92,13 @@ value. It must return the gold answer, which shows the AISQL query is right when
   stops when the last result row is delivered (`seconds` in `queries.jsonl`, summed in `scores.json` and
   `swan-bench report`). Starting a system's process, reading the query file, binding the query a second time
   to learn its column types, and scoring are outside the clock; a system that runs in a process of its own
-  times the query there (a shell's own timer around the query statement). Latency includes the model's
+  times the query there (a shell's own timer around the query statement; the shell is started without the
+  user's `~/.duckdbrc`, so nothing but the adapter's script reaches it). Latency includes the model's
   response times. A latency figure comes from a fresh run or from a replay with
   the proxy's latency replay on, which reproduces the recorded response times; the published results are
-  replays with it on, each system alone on one machine with no provider reachable. A replay with latency
+  replays with it on, on one machine with no provider reachable. Several systems replayed at the same time
+  (each asks its questions one at a time); a system's latency is then within a percent of what it is when it
+  replays alone. A replay with latency
   replay off measures the system's own work only (planning, data, dispatch), which is what the quick-start
   runs through the cache show.
 - **Recording and replay.** Runs go through the SWAN-AISQL cache proxy, which records each answer with its
