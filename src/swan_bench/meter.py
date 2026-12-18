@@ -8,7 +8,8 @@ SWAN-AISQL cache proxy replays on a cache hit). Both OpenAI envelopes count: a c
 writes and warm reads). A Responses `usage` (input_tokens, output_tokens, input_tokens_details.cached_tokens,
 output_tokens_details.reasoning_tokens) is folded into the chat-completion counters, so a system's totals
 do not depend on which envelope it chose. A streamed response carries no cost header: its cost is
-priced from the token usage in its last chunk with `PRICES`, which are litellm's prices. A TypeSafe System One
+priced from the token usage in its last chunk with `PRICES`, the provider's list prices, which are also the
+ones behind the header: input, cached input, cache-write and output tokens each have their own. A TypeSafe System One
 call (`/systemone`, which SWAN-AISQL sends for `ai_filter` / `ai_classify` under `SET ai_typesafe`) counts as a
 request too: its `usage` has the Responses shape and it carries no cost header, so it is priced with `PRICES`.
 The runner reads and resets the counters around each query. `errors` counts every failed attempt, including one
@@ -34,9 +35,10 @@ COST_HEADER = "x-litellm-response-cost"
 _DROP_REQUEST_HEADERS = {"host", "content-length", "connection", "accept-encoding"}
 _KEEP_RESPONSE_HEADERS = ("Content-Type", COST_HEADER)
 
-#: USD per token: (input, cached input, output), as in litellm's model cost map. jev-latest is TypeSafe's System
-#: One model: input tokens only, at the price the SWAN-AISQL cache proxy books for a recorded call
-PRICES = {"gpt-5.6-luna": (2e-07, 2e-08, 1.2e-06), "jev-latest": (4.2e-08, 4.2e-08, 0.0)}
+#: USD per token: (input, cached input, cache write, output), the provider's list prices, as in litellm's model
+#: cost map. jev-latest is TypeSafe's System One model: input tokens only, at the price the SWAN-AISQL cache proxy
+#: books for a recorded call
+PRICES = {"gpt-5.6-luna": (2e-07, 2e-08, 2.5e-07, 1.2e-06), "jev-latest": (4.2e-08, 4.2e-08, 4.2e-08, 0.0)}
 
 COUNTERS = ("requests", "errors", "prompt_tokens", "completion_tokens", "reasoning_tokens", "cost_usd")
 
@@ -183,7 +185,8 @@ class Meter:
         out_det = usage.get("output_tokens_details") or {}
         return {"prompt_tokens": usage.get("input_tokens") or 0, "completion_tokens": usage.get("output_tokens") or 0,
                 "total_tokens": usage.get("total_tokens") or 0,
-                "prompt_tokens_details": {"cached_tokens": in_det.get("cached_tokens") or 0},
+                "prompt_tokens_details": {"cached_tokens": in_det.get("cached_tokens") or 0,
+                                          "cache_write_tokens": in_det.get("cache_write_tokens") or 0},
                 "completion_tokens_details": {"reasoning_tokens": out_det.get("reasoning_tokens") or 0}}
 
     @staticmethod
@@ -222,10 +225,11 @@ class Meter:
         prices = PRICES.get(model.split("/")[-1])
         if not prices:
             return 0.0
-        cached = (usage.get("prompt_tokens_details") or {}).get("cached_tokens") or 0
-        prompt = usage.get("prompt_tokens") or 0
-        return ((prompt - cached) * prices[0] + cached * prices[1]
-                + (usage.get("completion_tokens") or 0) * prices[2])
+        details = usage.get("prompt_tokens_details") or {}
+        cached, written = details.get("cached_tokens") or 0, details.get("cache_write_tokens") or 0
+        prompt = usage.get("prompt_tokens") or 0   # cached and cache-write tokens are part of it
+        return ((prompt - cached - written) * prices[0] + cached * prices[1] + written * prices[2]
+                + (usage.get("completion_tokens") or 0) * prices[3])
 
     def _record(self, status: int, body: bytes, headers: dict, model: str, request: bytes = b"") -> None:
         usage = self.usage_of(body)

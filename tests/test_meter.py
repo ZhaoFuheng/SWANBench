@@ -24,6 +24,20 @@ def test_price_uses_cached_input_rate():
     assert Meter.price("unknown-model", usage) == 0.0
 
 
+def test_price_uses_the_cache_write_rate():
+    """Cached and cache-write tokens are part of the prompt tokens; each of the three kinds has its own price."""
+    usage = {"prompt_tokens": 1000, "prompt_tokens_details": {"cached_tokens": 300, "cache_write_tokens": 600},
+             "completion_tokens": 100}
+    assert abs(Meter.price("gpt-5.6-luna", usage) - (100 * 2e-07 + 300 * 2e-08 + 600 * 2.5e-07 + 100 * 1.2e-06)) < 1e-12
+    # a streamed answer, which carries no cost header, is priced from the usage of its last chunk
+    body = ("data: " + json.dumps({"choices": [], "usage": usage}) + "\n\ndata: [DONE]\n\n").encode()
+    assert Meter.price("gpt-5.6-luna", Meter.usage_of(body)) == Meter.price("gpt-5.6-luna", usage)
+    # the cost of an answer recorded with its cost header: 1,047 prompt tokens of which 1,044 written, 37 out
+    recorded = {"prompt_tokens": 1047, "prompt_tokens_details": {"cached_tokens": 0, "cache_write_tokens": 1044},
+                "completion_tokens": 37}
+    assert abs(Meter.price("gpt-5.6-luna", recorded) - 0.000306) < 1e-12
+
+
 def test_stub_meter_answers_and_counts():
     with Meter(None) as meter:
         req = urllib.request.Request(meter.url + "/v1/chat/completions", method="POST",
@@ -65,17 +79,19 @@ def test_unanswered_counts_the_texts_no_request_got_an_answer_for():
         assert meter.snapshot()["unanswered"] == 0
 
 
-RESPONSES_USAGE = {"input_tokens": 1000, "input_tokens_details": {"cached_tokens": 500}, "output_tokens": 100,
+RESPONSES_USAGE = {"input_tokens": 1000, "input_tokens_details": {"cached_tokens": 500, "cache_write_tokens": 200},
+                   "output_tokens": 100,
                    "output_tokens_details": {"reasoning_tokens": 40}, "total_tokens": 1100}
 
 
 def test_responses_usage_is_folded_into_chat_counters():
     usage = Meter.usage_of(json.dumps({"object": "response", "usage": RESPONSES_USAGE}).encode())
     assert usage["prompt_tokens"] == 1000 and usage["completion_tokens"] == 100
-    assert usage["prompt_tokens_details"]["cached_tokens"] == 500
+    assert usage["prompt_tokens_details"] == {"cached_tokens": 500, "cache_write_tokens": 200}
     assert usage["completion_tokens_details"]["reasoning_tokens"] == 40
     # priced like the same chat completion
-    chat = {"prompt_tokens": 1000, "prompt_tokens_details": {"cached_tokens": 500}, "completion_tokens": 100}
+    chat = {"prompt_tokens": 1000, "prompt_tokens_details": {"cached_tokens": 500, "cache_write_tokens": 200},
+            "completion_tokens": 100}
     assert Meter.price("gpt-5.6-luna", usage) == Meter.price("gpt-5.6-luna", chat)
 
 
